@@ -1,0 +1,13 @@
+[project]
+name = "flogent"
+version = "0.1.0"
+description = "Data flow agent"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["python/packages/apps/*", "python/packages/libs/*"]
+
+[dependency-groups]
+dev = []

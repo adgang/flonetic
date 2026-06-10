@@ -1,0 +1,17 @@
+{
+  "name": "flogent",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "check": "nx run-many -t check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "nx run-many -t lint",
+    "test": "nx run-many -t test"
+  },
+  "devDependencies": {
+    "nx": "^21.0.0",
+    "prettier": "^3.5.0"
+  }
+}
