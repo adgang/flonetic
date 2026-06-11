@@ -1116,6 +1116,22 @@
   flex-direction: column;
 }
 
+.chat-context-line {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-family: monospace;
+  font-size: 10px;
+}
+
+.chat-context-line span {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-empty {
   margin: auto;
   display: flex;

@@ -20,6 +20,7 @@ async def chat_with_agent(
     """Run Flowgent through ADK and return a frontend-friendly response."""
     runtime = resolve_tenant(x_flonetic_tenant)
     try:
+        owner_email = runtime.get("owner", {}).get("email") or "web_owner"
         result = await run_flowgent(
             message=payload.message,
             tenant_id=runtime["id"],
@@ -27,8 +28,8 @@ async def chat_with_agent(
                 {"role": message.role, "content": message.content}
                 for message in payload.history
             ],
-            session_id=f"web-{runtime['id']}",
-            user_id=runtime.get("owner", {}).get("email") or "web_owner",
+            session_id=payload.session_id or f"web-{runtime['id']}",
+            user_id=payload.user_id or owner_email,
         )
     except Exception as e:
         logger.exception("Flowgent ADK chat failed")

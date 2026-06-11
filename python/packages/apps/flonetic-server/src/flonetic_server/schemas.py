@@ -19,7 +19,9 @@ class ChatMessage(BaseModel):
 
 class ChatPayload(BaseModel):
     message: str
-    history: List[ChatMessage]
+    history: List[ChatMessage] = Field(default_factory=list)
+    session_id: Optional[str] = None
+    user_id: Optional[str] = None
 
 
 class SignupPayload(BaseModel):

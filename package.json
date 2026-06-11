@@ -5,13 +5,22 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "agent:connections": "./.venv/bin/python -m flonetic_server.flowgent_tools_cli connections",
+    "agent:chat": "./.venv/bin/python -m flonetic_server.flowgent_cli --interactive",
     "agent:state": "./.venv/bin/python -m flonetic_server.flowgent_tools_cli state",
     "check": "nx run-many -t check",
     "db:check": "./.venv/bin/python -m flonetic_server.db_check",
+    "dev:setup:store1": "./.venv/bin/python -m flonetic_server.dev_fixtures",
+    "db:test": "scripts/db-test.sh all",
+    "db:test:app": "scripts/db-test.sh app",
+    "db:test:tenants": "scripts/db-test.sh tenants",
+    "db:test:warehouse": "scripts/db-test.sh warehouse",
+    "db:test:warehouse-schemas": "scripts/db-test.sh warehouse-schemas",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "nx run-many -t lint",
-    "test": "nx run-many -t test"
+    "test": "nx run-many -t test",
+    "test:store1-live": "scripts/test-store1-live.sh",
+    "test:tenant-signup": "./.venv/bin/python -m pytest python/packages/apps/flonetic-server/tests/test_tenant_onboarding.py::test_signup_creates_tenant_owner_and_shopify_store_runtime -q"
   },
   "devDependencies": {
     "nx": "^21.0.0",

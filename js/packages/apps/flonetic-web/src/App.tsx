@@ -173,6 +173,7 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState<string>('');
   const [chatLoading, setChatLoading] = useState<boolean>(false);
+  const [chatSessionId, setChatSessionId] = useState<string | null>(null);
   const [expandedTraceIndex, setExpandedTraceIndex] = useState<number | null>(
     null,
   );
@@ -293,6 +294,7 @@ export default function App() {
     setOwnerSession(null);
     setOwnedStores([]);
     setMessages([]);
+    setChatSessionId(null);
     setSelectedConnectorId(null);
   };
 
@@ -300,6 +302,7 @@ export default function App() {
     setOwnerSession(null);
     setOwnedStores([]);
     setMessages([]);
+    setChatSessionId(null);
     setSignupLoading(false);
     setSignupError(null);
     setSignupForm(buildSignupDefaults(tenants));
@@ -346,6 +349,7 @@ export default function App() {
 
   useEffect(() => {
     setMessages([]);
+    setChatSessionId(null);
     setSelectedConnectorId(null);
     setOnboardingOpen(false);
     setConnectCardUrl(null);
@@ -579,11 +583,14 @@ export default function App() {
         body: JSON.stringify({
           message: userMsg,
           history: historyPayload,
+          session_id: chatSessionId,
+          user_id: ownerSession?.email,
         }),
       });
 
       if (res.ok) {
         const data = await res.json();
+        setChatSessionId(data.session_id || chatSessionId);
         setMessages((prev) => [
           ...prev,
           {
@@ -1784,10 +1791,14 @@ export default function App() {
           {/* Right Pane - Chat */}
           <section className="chat-pane glass-panel">
             <div className="pane-header">
-              <h2>AI Co-pilot CFO Console</h2>
-              <span className="status-indicator success">
-                Gemini 2.5 Active
-              </span>
+              <div>
+                <h2>Flowgent Chat</h2>
+                <div className="chat-context-line">
+                  <span>{activeTenant?.id || activeTenantId}</span>
+                  <span>{chatSessionId || 'new session'}</span>
+                </div>
+              </div>
+              <span className="status-indicator success">Gemini Active</span>
             </div>
 
             <div className="chat-area">
