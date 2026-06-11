@@ -22,6 +22,7 @@ dependencies = [
 [project.scripts]
 flonetic-server = "flonetic_server.main:main"
 flowgent = "flonetic_server.flowgent_cli:main"
+flonetic-db-check = "flonetic_server.db_check:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/flonetic_server"]

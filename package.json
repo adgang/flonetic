@@ -5,6 +5,7 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "check": "nx run-many -t check",
+    "db:check": "./.venv/bin/python -m flonetic_server.db_check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "nx run-many -t lint",
