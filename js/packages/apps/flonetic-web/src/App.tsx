@@ -861,221 +861,293 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Financial KPI Dashboard Cards */}
-                <div className="kpi-row">
-                  <div className="kpi-card glass-panel highlight">
-                    <span className="kpi-lbl">Consolidated Net Revenue</span>
-                    <span className="kpi-val">
-                      ${kpis.revenue.net_revenue?.toLocaleString()}
-                    </span>
-                    <span className="kpi-desc">
-                      Shopify Store Sales minus Stripe Refunds
-                    </span>
-                  </div>
-
-                  <div className="kpi-card glass-panel">
-                    <span className="kpi-lbl">Shopify Source A Gross</span>
-                    <span className="kpi-val text-success">
-                      ${kpis.revenue.shopify_us_sales?.toLocaleString()}
-                    </span>
-                    <span className="kpi-desc">
-                      Status: <b>Active</b>
-                    </span>
-                  </div>
-
-                  <div className="kpi-card glass-panel">
-                    <span className="kpi-lbl">Shopify Source B Gross</span>
-                    {kpis.revenue.is_eu_syncing ? (
-                      <span className="kpi-val text-success">
-                        ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
-                      </span>
-                    ) : (
-                      <span className="kpi-val text-danger">Stale ($0.00)</span>
-                    )}
-                    <span className="kpi-desc">
-                      Status:{' '}
-                      <b
-                        className={
-                          kpis.revenue.is_eu_syncing
-                            ? 'text-success'
-                            : 'text-danger'
-                        }
-                      >
-                        {kpis.revenue.is_eu_syncing
-                          ? 'Active'
-                          : 'Offline / Error'}
-                      </b>
-                    </span>
-                  </div>
-
-                  <div className="kpi-card glass-panel">
-                    <span className="kpi-lbl">Stripe Refunds</span>
-                    <span className="kpi-val text-warning">
-                      -${kpis.revenue.stripe_refunds?.toLocaleString()}
-                    </span>
-                    <span className="kpi-desc">
-                      Status: <b>Active</b>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Product Return rates & refund cadence */}
-                <div className="dashboard-grid">
-                  <div className="metrics-box glass-panel">
-                    <span className="lbl">Product Return Cadence Analysis</span>
-                    <div className="product-return-list">
-                      <div className="return-row header">
-                        <span>Product Name</span>
-                        <span>Refund Cadence</span>
-                        <span>Return Rate</span>
-                        <span>Dominant Reason</span>
+                {isSimulationMode ? (
+                  <>
+                    {/* Financial KPI Dashboard Cards */}
+                    <div className="kpi-row">
+                      <div className="kpi-card glass-panel highlight">
+                        <span className="kpi-lbl">
+                          Consolidated Net Revenue
+                        </span>
+                        <span className="kpi-val">
+                          ${kpis.revenue.net_revenue?.toLocaleString()}
+                        </span>
+                        <span className="kpi-desc">
+                          Shopify Store Sales minus Stripe Refunds
+                        </span>
                       </div>
 
-                      {Object.entries(kpis.returns || {}).map(([name, val]) => {
-                        const rate = (val.returned / val.sold) * 100;
-                        const hasAlert = rate >= 15;
-                        return (
-                          <div
-                            key={name}
-                            className={`return-row ${hasAlert ? 'alert-row' : ''}`}
-                          >
-                            <span className="prod-name">
-                              <b>{name}</b>
-                            </span>
-                            <span>
-                              {val.returned} / {val.sold} units
-                            </span>
-                            <span
-                              className={
-                                hasAlert
-                                  ? 'text-danger font-bold'
-                                  : 'text-success'
-                              }
-                            >
-                              {rate.toFixed(1)}%
-                            </span>
-                            <span className="reason-text">
-                              {hasAlert && (
-                                <AlertTriangle
-                                  size={12}
-                                  className="icon-alert"
-                                />
-                              )}
-                              {val.reason}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                      <div className="kpi-card glass-panel">
+                        <span className="kpi-lbl">Shopify Source A Gross</span>
+                        <span className="kpi-val text-success">
+                          ${kpis.revenue.shopify_us_sales?.toLocaleString()}
+                        </span>
+                        <span className="kpi-desc">
+                          Status: <b>Active</b>
+                        </span>
+                      </div>
 
-                  {/* Friendly business store connections */}
-                  <div className="stores-status-box glass-panel">
-                    <span className="lbl">Store Integration Connections</span>
-                    {isSimulationMode ? (
-                      <div className="store-status-list">
-                        <div className="store-status-card glass-panel success">
-                          <div className="store-card-info">
-                            <h4>Shopify Storefront</h4>
-                            <p className="sub">
-                              Synced schema. Config: shopify-us-store
-                            </p>
-                          </div>
-                          <span className="status-indicator success">
-                            Connected
+                      <div className="kpi-card glass-panel">
+                        <span className="kpi-lbl">Shopify Source B Gross</span>
+                        {kpis.revenue.is_eu_syncing ? (
+                          <span className="kpi-val text-success">
+                            ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
                           </span>
-                        </div>
+                        ) : (
+                          <span className="kpi-val text-danger">
+                            Stale ($0.00)
+                          </span>
+                        )}
+                        <span className="kpi-desc">
+                          Status:{' '}
+                          <b
+                            className={
+                              kpis.revenue.is_eu_syncing
+                                ? 'text-success'
+                                : 'text-danger'
+                            }
+                          >
+                            {kpis.revenue.is_eu_syncing
+                              ? 'Active'
+                              : 'Offline / Error'}
+                          </b>
+                        </span>
+                      </div>
 
-                        <div
-                          className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
-                        >
-                          <div className="store-card-info">
-                            <h4>Additional Shopify Storefront</h4>
-                            <p className="sub">
-                              {kpis.revenue.is_eu_syncing
-                                ? 'Sync active.'
-                                : 'API Token expired or revoked. Net revenue is stale.'}
-                            </p>
+                      <div className="kpi-card glass-panel">
+                        <span className="kpi-lbl">Stripe Refunds</span>
+                        <span className="kpi-val text-warning">
+                          -${kpis.revenue.stripe_refunds?.toLocaleString()}
+                        </span>
+                        <span className="kpi-desc">
+                          Status: <b>Active</b>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Product Return rates & refund cadence */}
+                    <div className="dashboard-grid">
+                      <div className="metrics-box glass-panel">
+                        <span className="lbl">
+                          Product Return Cadence Analysis
+                        </span>
+                        <div className="product-return-list">
+                          <div className="return-row header">
+                            <span>Product Name</span>
+                            <span>Refund Cadence</span>
+                            <span>Return Rate</span>
+                            <span>Dominant Reason</span>
                           </div>
-                          {kpis.revenue.is_eu_syncing ? (
+
+                          {Object.entries(kpis.returns || {}).map(
+                            ([name, val]) => {
+                              const rate = (val.returned / val.sold) * 100;
+                              const hasAlert = rate >= 15;
+                              return (
+                                <div
+                                  key={name}
+                                  className={`return-row ${hasAlert ? 'alert-row' : ''}`}
+                                >
+                                  <span className="prod-name">
+                                    <b>{name}</b>
+                                  </span>
+                                  <span>
+                                    {val.returned} / {val.sold} units
+                                  </span>
+                                  <span
+                                    className={
+                                      hasAlert
+                                        ? 'text-danger font-bold'
+                                        : 'text-success'
+                                    }
+                                  >
+                                    {rate.toFixed(1)}%
+                                  </span>
+                                  <span className="reason-text">
+                                    {hasAlert && (
+                                      <AlertTriangle
+                                        size={12}
+                                        className="icon-alert"
+                                      />
+                                    )}
+                                    {val.reason}
+                                  </span>
+                                </div>
+                              );
+                            },
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Friendly business store connections */}
+                      <div className="stores-status-box glass-panel">
+                        <span className="lbl">
+                          Simulated Store Integration Connections
+                        </span>
+                        <div className="store-status-list">
+                          <div className="store-status-card glass-panel success">
+                            <div className="store-card-info">
+                              <h4>Shopify Storefront</h4>
+                              <p className="sub">
+                                Synced schema. Config: shopify-store
+                              </p>
+                            </div>
                             <span className="status-indicator success">
                               Connected
                             </span>
+                          </div>
+
+                          <div
+                            className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
+                          >
+                            <div className="store-card-info">
+                              <h4>Additional Shopify Storefront</h4>
+                              <p className="sub">
+                                {kpis.revenue.is_eu_syncing
+                                  ? 'Sync active.'
+                                  : 'API Token expired or revoked. Net revenue is stale.'}
+                              </p>
+                            </div>
+                            {kpis.revenue.is_eu_syncing ? (
+                              <span className="status-indicator success">
+                                Connected
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleConnectCard('shopify_eu')}
+                                className="reconnect-btn button-pulse"
+                              >
+                                Reconnect
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="store-status-card glass-panel success">
+                            <div className="store-card-info">
+                              <h4>Payments Gateway</h4>
+                              <p className="sub">
+                                Sync active. Processing customer card refunds.
+                              </p>
+                            </div>
+                            <span className="status-indicator success">
+                              Connected
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="cockpit-info-banner glass-panel">
+                      <Sparkles size={16} className="text-primary" />
+                      <p>
+                        Virtual CFO Note: One storefront is currently
+                        disconnected, leaving your net sales calculations
+                        incomplete. Ask the AI Co-pilot: "Fix the storefront
+                        credentials" to re-authorize the sync and update the
+                        business cockpit charts.
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="dashboard-grid">
+                      <div className="stores-status-box glass-panel">
+                        <span className="lbl">Live Connector State</span>
+                        <div className="store-status-list">
+                          {connections.length === 0 ? (
+                            <p className="sub">
+                              No live connector has been returned yet. Open
+                              setup for a storefront to create or inspect its
+                              live authorization flow.
+                            </p>
                           ) : (
-                            <button
-                              onClick={() => handleConnectCard('shopify_eu')}
-                              className="reconnect-btn button-pulse"
-                            >
-                              Reconnect
-                            </button>
+                            connections.map((connection) => (
+                              <div
+                                key={connection.id}
+                                className="store-status-card glass-panel"
+                              >
+                                <div className="store-card-info">
+                                  <h4>{connectorDisplayName(connection.id)}</h4>
+                                  <p className="sub">
+                                    {connection.service} · {connection.schema}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`status-indicator ${
+                                    connection.status.sync_state === 'SYNCING'
+                                      ? 'info'
+                                      : connection.status.setup_state ===
+                                          'FAILED'
+                                        ? 'danger'
+                                        : connection.status.update_state ===
+                                            'WARNING'
+                                          ? 'warning'
+                                          : 'success'
+                                  }`}
+                                >
+                                  {connection.status.setup_state === 'FAILED'
+                                    ? 'Failed'
+                                    : connection.status.sync_state === 'SYNCING'
+                                      ? 'Syncing'
+                                      : connection.status.update_state}
+                                </span>
+                              </div>
+                            ))
                           )}
                         </div>
+                      </div>
 
-                        <div className="store-status-card glass-panel success">
-                          <div className="store-card-info">
-                            <h4>Stripe Payments Gateway</h4>
+                      <div className="metrics-box glass-panel">
+                        <span className="lbl">Live Setup Tests</span>
+                        <div className="test-list">
+                          {connections.flatMap((connection) =>
+                            connection.status.setup_tests.map((test, idx) => (
+                              <div
+                                key={`${connection.id}-${idx}`}
+                                className="test-row glass-panel"
+                              >
+                                {test.status === 'SUCCESS' ? (
+                                  <CheckCircle2
+                                    size={16}
+                                    className="text-success"
+                                  />
+                                ) : (
+                                  <XCircle size={16} className="text-danger" />
+                                )}
+                                <div className="test-info">
+                                  <span>
+                                    <b>{connectorDisplayName(connection.id)}</b>
+                                  </span>
+                                  <span className="sub">
+                                    {test.name}: {test.message}
+                                  </span>
+                                </div>
+                              </div>
+                            )),
+                          )}
+                          {connections.every(
+                            (connection) =>
+                              connection.status.setup_tests.length === 0,
+                          ) && (
                             <p className="sub">
-                              Sync active. Processing customer card refunds.
+                              Setup test results will appear after a live
+                              connector is created or inspected.
                             </p>
-                          </div>
-                          <span className="status-indicator success">
-                            Connected
-                          </span>
+                          )}
                         </div>
                       </div>
-                    ) : (
-                      <div className="store-status-list">
-                        {connections.length === 0 ? (
-                          <p className="sub">
-                            Live mode is selected. Start by opening a workspace
-                            connector from the Technical Data Pipeline view to
-                            view live sync state.
-                          </p>
-                        ) : (
-                          connections.map((connection) => (
-                            <div
-                              key={connection.id}
-                              className="store-status-card glass-panel"
-                            >
-                              <div className="store-card-info">
-                                <h4>{connection.id}</h4>
-                                <p className="sub">{connection.schema}</p>
-                              </div>
-                              <span
-                                className={`status-indicator ${
-                                  connection.status.sync_state === 'SYNCING'
-                                    ? 'info'
-                                    : connection.status.setup_state === 'FAILED'
-                                      ? 'danger'
-                                      : connection.status.update_state ===
-                                          'WARNING'
-                                        ? 'warning'
-                                        : 'success'
-                                }`}
-                              >
-                                {connection.status.setup_state === 'FAILED'
-                                  ? 'Failed'
-                                  : connection.status.sync_state === 'SYNCING'
-                                    ? 'Syncing'
-                                    : 'Live'}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                    </div>
 
-                {/* Simple business instructions */}
-                <div className="cockpit-info-banner glass-panel">
-                  <Sparkles size={16} className="text-primary" />
-                  <p>
-                    {isSimulationMode
-                      ? 'Virtual CFO Note: One storefront is currently disconnected, leaving your net sales calculations incomplete. Ask the AI Co-pilot: "Fix the storefront credentials" to re-authorize the sync and update the business cockpit charts.'
-                      : 'Live Mode Note: connector health and sync state are shown from the live platform. Ask the AI Co-pilot to inspect live sync status, schema drift, or failed connector setup tests.'}
-                  </p>
-                </div>
+                    <div className="cockpit-info-banner glass-panel">
+                      <Sparkles size={16} className="text-primary" />
+                      <p>
+                        Live Mode Note: this view only shows connector health,
+                        authorization, setup tests, and sync state returned by
+                        the live backend.
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               /* ==========================================
@@ -1088,50 +1160,87 @@ export default function App() {
                   <div className="pipeline-col sources-col">
                     <h3>Data Sources</h3>
                     <div className="connector-list">
-                      {connections.map((c) => {
-                        const isSelected = selectedConnectorId === c.id;
-                        const isSyncing = c.status.sync_state === 'SYNCING';
-                        const hasFailed =
-                          c.status.setup_state === 'FAILED' ||
-                          c.status.update_state === 'FAILED';
-                        const hasWarning = c.status.update_state === 'WARNING';
-
-                        let statusClass = 'success';
-                        if (isSyncing) statusClass = 'info';
-                        else if (hasFailed) statusClass = 'danger';
-                        else if (hasWarning) statusClass = 'warning';
-
-                        return (
-                          <div
-                            key={c.id}
-                            onClick={() => setSelectedConnectorId(c.id)}
-                            className={`connector-card glass-panel ${isSelected ? 'active' : ''}`}
-                          >
-                            <div className="card-top">
-                              <span className="connector-name">{c.id}</span>
-                              <span
-                                className={`status-indicator ${statusClass}`}
+                      {connections.length === 0 && !isSimulationMode
+                        ? ownedStores.map((store) => (
+                            <div
+                              key={store.id}
+                              className="connector-card glass-panel"
+                            >
+                              <div className="card-top">
+                                <span className="connector-name">
+                                  {store.name}
+                                </span>
+                                <span className="status-indicator danger">
+                                  Not configured
+                                </span>
+                              </div>
+                              <div className="card-details">
+                                <span>
+                                  Service: <b>{store.service}</b>
+                                </span>
+                                <span>
+                                  Store: <code>{store.shop_domain}</code>
+                                </span>
+                              </div>
+                              <button
+                                onClick={() =>
+                                  handleConnectCard(store.connection_id)
+                                }
+                                className="primary-btn store-action"
                               >
-                                {c.status.sync_state === 'SYNCING'
-                                  ? 'Syncing'
-                                  : hasFailed
-                                    ? 'Failed'
-                                    : hasWarning
-                                      ? 'Warn'
-                                      : 'Active'}
-                              </span>
+                                Open setup
+                              </button>
                             </div>
-                            <div className="card-details">
-                              <span>
-                                Service: <b>{c.service}</b>
-                              </span>
-                              <span>
-                                Schema: <code>{c.schema}</code>
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
+                          ))
+                        : connections.map((c) => {
+                            const isSelected = selectedConnectorId === c.id;
+                            const isSyncing = c.status.sync_state === 'SYNCING';
+                            const hasFailed =
+                              c.status.setup_state === 'FAILED' ||
+                              c.status.update_state === 'FAILED';
+                            const hasWarning =
+                              c.status.update_state === 'WARNING';
+
+                            let statusClass = 'success';
+                            if (isSyncing) statusClass = 'info';
+                            else if (hasFailed) statusClass = 'danger';
+                            else if (hasWarning) statusClass = 'warning';
+
+                            return (
+                              <div
+                                key={c.id}
+                                onClick={() => setSelectedConnectorId(c.id)}
+                                className={`connector-card glass-panel ${isSelected ? 'active' : ''}`}
+                              >
+                                <div className="card-top">
+                                  <span className="connector-name">
+                                    {connectorDisplayName(c.id)}
+                                  </span>
+                                  <span
+                                    className={`status-indicator ${statusClass}`}
+                                  >
+                                    {c.status.sync_state === 'SYNCING'
+                                      ? 'Syncing'
+                                      : hasFailed
+                                        ? 'Failed'
+                                        : hasWarning
+                                          ? 'Warn'
+                                          : isSimulationMode
+                                            ? 'Active'
+                                            : c.status.update_state}
+                                  </span>
+                                </div>
+                                <div className="card-details">
+                                  <span>
+                                    Service: <b>{c.service}</b>
+                                  </span>
+                                  <span>
+                                    Schema: <code>{c.schema}</code>
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
                     </div>
                   </div>
 
@@ -1155,66 +1264,127 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Column 4: Warehouse flow lines */}
-                  <div className="pipeline-col-spacer">
-                    <div className="flow-connector">
-                      <div
-                        className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Column 5: Snowflake Destination Warehouse & dbt Transforms */}
-                  <div className="pipeline-col destination-col">
-                    <h3>Snowflake DW & dbt</h3>
-                    <div className="destination-card glass-panel">
-                      <div className="card-top">
-                        <Database className="dw-icon" />
-                        <span className="dw-title">Snowflake WH</span>
-                      </div>
-                      <div className="dw-details">
-                        <div className="dw-detail-row">
-                          <span>Schema Target:</span> <code>analytics_db</code>
-                        </div>
-                        <div className="dw-detail-row">
-                          <span>dbt transformations:</span>
-                          <div className="synced-tables">
-                            <span className="table-badge">
-                              fact_net_revenue
-                            </span>
-                            <span className="table-badge">
-                              fact_return_rates
-                            </span>
-                          </div>
+                  {isSimulationMode ? (
+                    <>
+                      {/* Column 4: Warehouse flow lines */}
+                      <div className="pipeline-col-spacer">
+                        <div className="flow-connector">
+                          <div
+                            className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
+                          ></div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Fivetran Quickstart Deployments */}
-                    <h3 className="mt-4">Fivetran dbt Quickstarts</h3>
-                    <div className="quickstart-list">
-                      {Object.entries(quickstarts).map(([connId, status]) => (
-                        <div
-                          key={connId}
-                          className="quickstart-card glass-panel"
-                        >
+                      {/* Column 5: Simulated Destination Warehouse & dbt Transforms */}
+                      <div className="pipeline-col destination-col">
+                        <h3>Simulated Warehouse & dbt</h3>
+                        <div className="destination-card glass-panel">
                           <div className="card-top">
-                            <span>📦 {connId} package</span>
-                            <span
-                              className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}
-                            >
-                              {status === 'PROVISIONED'
-                                ? 'Deployed'
-                                : provisioningQuickstart &&
-                                    onboardingTarget === connId
-                                  ? 'Deploying...'
-                                  : 'Pending'}
-                            </span>
+                            <Database className="dw-icon" />
+                            <span className="dw-title">Warehouse Sandbox</span>
+                          </div>
+                          <div className="dw-details">
+                            <div className="dw-detail-row">
+                              <span>Schema Target:</span>{' '}
+                              <code>analytics_db</code>
+                            </div>
+                            <div className="dw-detail-row">
+                              <span>dbt transformations:</span>
+                              <div className="synced-tables">
+                                <span className="table-badge">
+                                  fact_net_revenue
+                                </span>
+                                <span className="table-badge">
+                                  fact_return_rates
+                                </span>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      ))}
+
+                        <h3 className="mt-4">Simulated dbt Quickstarts</h3>
+                        <div className="quickstart-list">
+                          {Object.entries(quickstarts).map(
+                            ([connId, status]) => (
+                              <div
+                                key={connId}
+                                className="quickstart-card glass-panel"
+                              >
+                                <div className="card-top">
+                                  <span>{connectorDisplayName(connId)}</span>
+                                  <span
+                                    className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}
+                                  >
+                                    {status === 'PROVISIONED'
+                                      ? 'Deployed'
+                                      : provisioningQuickstart &&
+                                          onboardingTarget === connId
+                                        ? 'Deploying...'
+                                        : 'Pending'}
+                                  </span>
+                                </div>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="pipeline-col destination-col">
+                      <h3>Live Authorization</h3>
+                      <div className="destination-card glass-panel">
+                        <div className="card-top">
+                          <ShieldCheck className="dw-icon" />
+                          <span className="dw-title">Connector setup</span>
+                        </div>
+                        <div className="dw-details">
+                          <div className="dw-detail-row">
+                            <span>Mode:</span> <b>Live backend</b>
+                          </div>
+                          <div className="dw-detail-row">
+                            <span>Connectors returned:</span>{' '}
+                            <b>{connections.length}</b>
+                          </div>
+                          <div className="dw-detail-row">
+                            <span>Credentials:</span>{' '}
+                            <b>
+                              {hasCredentials
+                                ? 'Configured locally'
+                                : 'Required'}
+                            </b>
+                          </div>
+                        </div>
+                      </div>
+
+                      <h3 className="mt-4">Storefront Setup</h3>
+                      <div className="quickstart-list">
+                        {ownedStores.map((store) => (
+                          <div
+                            key={store.id}
+                            className="quickstart-card glass-panel"
+                          >
+                            <div className="card-top">
+                              <span>{store.name}</span>
+                              <button
+                                onClick={() =>
+                                  handleConnectCard(store.connection_id)
+                                }
+                                className="primary-btn store-action"
+                              >
+                                Open setup
+                              </button>
+                            </div>
+                            <span className="sub">{store.shop_domain}</span>
+                          </div>
+                        ))}
+                        {ownedStores.length === 0 && (
+                          <p className="sub">
+                            Create a workspace to add a storefront.
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Selected connector detail pane */}
@@ -1223,7 +1393,8 @@ export default function App() {
                     <div className="detail-header">
                       <div>
                         <h3>
-                          Connector details: <code>{selectedConnector.id}</code>
+                          Connector details:{' '}
+                          {connectorDisplayName(selectedConnector.id)}
                         </h3>
                         <p className="sub">
                           Fivetran Schema Name: {selectedConnector.schema}
@@ -1335,84 +1506,86 @@ export default function App() {
                           </div>
                         )}
 
-                      {/* Schema Drift details for the selected Shopify connection */}
-                      {selectedConnector.id === 'shopify_us' && (
-                        <div className="drift-section">
-                          <span className="lbl">
-                            Shopify Schema Config & Drift Warning
-                          </span>
-                          <div className="schema-view glass-panel">
-                            <div className="schema-table-header">
-                              <span>
-                                Table: <b>customers</b>
-                              </span>
-                              <span className="badge warning">
-                                3 columns unmapped
-                              </span>
-                            </div>
-                            <div className="schema-columns-list">
-                              <div className="col-row header">
-                                <span>Column Name</span>
-                                <span>Sync Status</span>
-                                <span>Source Description</span>
+                      {/* Schema Drift details for the selected simulated Shopify connection */}
+                      {isSimulationMode &&
+                        selectedConnector.id === 'shopify_us' && (
+                          <div className="drift-section">
+                            <span className="lbl">
+                              Shopify Schema Config & Drift Warning
+                            </span>
+                            <div className="schema-view glass-panel">
+                              <div className="schema-table-header">
+                                <span>
+                                  Table: <b>customers</b>
+                                </span>
+                                <span className="badge warning">
+                                  3 columns unmapped
+                                </span>
                               </div>
+                              <div className="schema-columns-list">
+                                <div className="col-row header">
+                                  <span>Column Name</span>
+                                  <span>Sync Status</span>
+                                  <span>Source Description</span>
+                                </div>
 
-                              <div className="col-row">
-                                <span>id</span>
-                                <span className="text-success">
-                                  Active Sync
-                                </span>
-                                <span className="sub">
-                                  Customer primary key
-                                </span>
-                              </div>
-                              <div className="col-row">
-                                <span>email</span>
-                                <span className="text-success">
-                                  Active Sync
-                                </span>
-                                <span className="sub">Contact email</span>
-                              </div>
+                                <div className="col-row">
+                                  <span>id</span>
+                                  <span className="text-success">
+                                    Active Sync
+                                  </span>
+                                  <span className="sub">
+                                    Customer primary key
+                                  </span>
+                                </div>
+                                <div className="col-row">
+                                  <span>email</span>
+                                  <span className="text-success">
+                                    Active Sync
+                                  </span>
+                                  <span className="sub">Contact email</span>
+                                </div>
 
-                              {/* Disabled columns representing drift */}
-                              <div className="col-row warning">
-                                <span>phone_number</span>
-                                <span className="text-warning">
-                                  Disabled (Drift)
-                                </span>
-                                <span className="sub">
-                                  New column detected in source Shopify API
-                                </span>
+                                {/* Disabled columns representing drift */}
+                                <div className="col-row warning">
+                                  <span>phone_number</span>
+                                  <span className="text-warning">
+                                    Disabled (Drift)
+                                  </span>
+                                  <span className="sub">
+                                    New column detected in source Shopify API
+                                  </span>
+                                </div>
+                                <div className="col-row warning">
+                                  <span>loyalty_tier</span>
+                                  <span className="text-warning">
+                                    Disabled (Drift)
+                                  </span>
+                                  <span className="sub">
+                                    New column: Customer loyalty tier level
+                                  </span>
+                                </div>
+                                <div className="col-row warning">
+                                  <span>sizing_feedback</span>
+                                  <span className="text-warning">
+                                    Disabled (Drift)
+                                  </span>
+                                  <span className="sub">
+                                    New column: Customer sizing feedback details
+                                  </span>
+                                </div>
                               </div>
-                              <div className="col-row warning">
-                                <span>loyalty_tier</span>
-                                <span className="text-warning">
-                                  Disabled (Drift)
-                                </span>
-                                <span className="sub">
-                                  New column: Customer loyalty tier level
-                                </span>
+                              <div className="schema-footer">
+                                <p className="sub text-warning">
+                                  💡 Command the agent:{' '}
+                                  <i>"Enable the new Shopify schema columns"</i>{' '}
+                                  to add these columns to the sync
+                                  configuration.
+                                </p>
                               </div>
-                              <div className="col-row warning">
-                                <span>sizing_feedback</span>
-                                <span className="text-warning">
-                                  Disabled (Drift)
-                                </span>
-                                <span className="sub">
-                                  New column: Customer sizing feedback details
-                                </span>
-                              </div>
-                            </div>
-                            <div className="schema-footer">
-                              <p className="sub text-warning">
-                                💡 Command the agent:{' '}
-                                <i>"Enable the new Shopify schema columns"</i>{' '}
-                                to add these columns to the sync configuration.
-                              </p>
                             </div>
                           </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   </div>
                 ) : (
@@ -1439,7 +1612,9 @@ export default function App() {
                             ? new Date(l.timestamp).toLocaleTimeString()
                             : 'Recent'}
                         </span>
-                        <span className="log-conn">[{l.connector_id}]</span>
+                        <span className="log-conn">
+                          [{connectorDisplayName(l.connector_id)}]
+                        </span>
                         <span className="log-msg">{l.message}</span>
                       </div>
                     ))}
@@ -1464,50 +1639,86 @@ export default function App() {
                   <Sparkles className="chat-welcome-icon" />
                   <h3>Chat with Flonetic</h3>
                   <p>
-                    Interact with your data pipelines and get revenue and
-                    product return analytics using natural language.
+                    {isSimulationMode
+                      ? 'Interact with simulated data pipelines and product analytics using natural language.'
+                      : 'Inspect live connector setup, authorization state, and sync health using natural language.'}
                   </p>
 
                   <span className="suggestion-title">Suggested Prompts:</span>
                   <div className="suggestions-list">
-                    <button
-                      onClick={() =>
-                        sendSuggestion(
-                          'Check net revenue across all storefronts',
-                        )
-                      }
-                      className="suggestion-chip"
-                    >
-                      Check net revenue
-                    </button>
-                    <button
-                      onClick={() =>
-                        sendSuggestion(
-                          'Which products are losing us money due to returns?',
-                        )
-                      }
-                      className="suggestion-chip"
-                    >
-                      Audit return rate cadence
-                    </button>
-                    <button
-                      onClick={() =>
-                        sendSuggestion(
-                          'Fix the storefront pipeline credentials',
-                        )
-                      }
-                      className="suggestion-chip"
-                    >
-                      Fix storefront credentials
-                    </button>
-                    <button
-                      onClick={() =>
-                        sendSuggestion('Enable the new Shopify schema columns')
-                      }
-                      className="suggestion-chip"
-                    >
-                      Enable Shopify schema columns
-                    </button>
+                    {isSimulationMode ? (
+                      <>
+                        <button
+                          onClick={() =>
+                            sendSuggestion(
+                              'Check net revenue across all storefronts',
+                            )
+                          }
+                          className="suggestion-chip"
+                        >
+                          Check net revenue
+                        </button>
+                        <button
+                          onClick={() =>
+                            sendSuggestion(
+                              'Which products are losing us money due to returns?',
+                            )
+                          }
+                          className="suggestion-chip"
+                        >
+                          Audit return rate cadence
+                        </button>
+                        <button
+                          onClick={() =>
+                            sendSuggestion(
+                              'Fix the storefront pipeline credentials',
+                            )
+                          }
+                          className="suggestion-chip"
+                        >
+                          Fix storefront credentials
+                        </button>
+                        <button
+                          onClick={() =>
+                            sendSuggestion(
+                              'Enable the new Shopify schema columns',
+                            )
+                          }
+                          className="suggestion-chip"
+                        >
+                          Enable Shopify schema columns
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() =>
+                            sendSuggestion('Inspect live connector setup state')
+                          }
+                          className="suggestion-chip"
+                        >
+                          Inspect setup state
+                        </button>
+                        <button
+                          onClick={() =>
+                            sendSuggestion('Show failed or warning setup tests')
+                          }
+                          className="suggestion-chip"
+                        >
+                          Check setup tests
+                        </button>
+                        <button
+                          onClick={() =>
+                            sendSuggestion(
+                              'Open setup for my storefront connector',
+                            )
+                          }
+                          className="suggestion-chip"
+                        >
+                          Open storefront setup
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (

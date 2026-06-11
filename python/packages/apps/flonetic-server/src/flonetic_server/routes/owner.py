@@ -53,6 +53,11 @@ def _next_available_tenant_id(base_id: str) -> str:
     return tenant_id
 
 
+def _connection_id_for_tenant(tenant_id: str) -> str:
+    safe_tenant_id = tenant_id.replace("-", "_")
+    return f"shopify_{safe_tenant_id}"
+
+
 @router.get("/api/tenants")
 async def list_tenants():
     """List available tenant workspaces."""
@@ -104,7 +109,7 @@ async def signup_owner(payload: SignupPayload):
                 "region": payload.store_region or "Primary market",
                 "service": "shopify",
                 "shop_domain": payload.shop_domain,
-                "connection_id": "shopify_us",
+                "connection_id": _connection_id_for_tenant(tenant_id),
             },
         ],
     )
