@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
@@ -19,15 +20,30 @@ def create_tenant_runtime(
     simulate: Optional[bool] = None,
 ) -> Dict[str, Any]:
     has_live_credentials = bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    normalized_stores = [
+        {
+            "id": store["id"],
+            "name": store["name"],
+            "region": store.get("region") or "Primary market",
+            "service": store.get("service") or "shopify",
+            "shop_domain": store["shop_domain"],
+            "connection_id": store["connection_id"],
+            "created_at": store.get("created_at") or now,
+        }
+        for store in stores
+    ]
     return {
         "id": tenant_id,
         "name": name,
         "segment": segment,
+        "created_at": now,
         "owner": {
             "name": owner_name,
             "email": owner_email,
+            "created_at": now,
         },
-        "stores": stores,
+        "stores": normalized_stores,
         "simulate": not has_live_credentials if simulate is None else simulate,
         "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
         "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
@@ -86,22 +102,42 @@ tenants: Dict[str, Dict[str, Any]] = {
 }
 
 
+def owner_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
+    owner = runtime["owner"]
+    return {
+        "name": owner["name"],
+        "email": owner["email"],
+        "created_at": owner.get("created_at"),
+    }
+
+
 def tenant_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
+    stores = runtime.get("stores", [])
     return {
         "id": runtime["id"],
         "name": runtime["name"],
         "segment": runtime["segment"],
+        "owner_name": runtime["owner"]["name"],
+        "store_count": len(stores),
+        "primary_store_id": stores[0]["id"] if stores else None,
+        "created_at": runtime.get("created_at"),
         "simulate": runtime["simulate"],
         "has_credentials": bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"]),
     }
 
 
 def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[str, Any]:
-    connection = runtime["simulator"].connections.get(store["connection_id"], {})
+    connection_id = store["connection_id"]
+    connection = runtime["simulator"].connections.get(connection_id, {})
     status = connection.get("status", {})
     return {
-        **store,
-        "service": "shopify",
+        "id": store["id"],
+        "name": store["name"],
+        "region": store.get("region") or "Primary market",
+        "service": store.get("service") or "shopify",
+        "shop_domain": store["shop_domain"],
+        "connection_id": connection_id,
+        "created_at": store.get("created_at"),
         "connection_status": status.get("setup_state", "NOT_CONNECTED"),
         "sync_status": status.get("sync_state", "UNKNOWN"),
         "schema_status": status.get("update_state", "UNKNOWN"),
@@ -117,7 +153,14 @@ def find_store_by_connection_id(runtime: Dict[str, Any], connection_id: str) -> 
 
 
 def resolve_tenant(tenant_id: Optional[str]) -> Dict[str, Any]:
-    resolved_id = tenant_id or DEFAULT_TENANT_ID
+    resolved_id = (tenant_id or DEFAULT_TENANT_ID).strip()
     if resolved_id not in tenants:
-        raise HTTPException(status_code=404, detail=f"Tenant '{resolved_id}' not found")
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "tenant_not_found",
+                "message": f"Tenant '{resolved_id}' was not found.",
+                "tenant_id": resolved_id,
+            },
+        )
     return tenants[resolved_id]

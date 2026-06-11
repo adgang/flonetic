@@ -1,10 +1,11 @@
 from typing import Optional
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, HTTPException
 
 from flonetic_server.schemas import SignupPayload
 from flonetic_server.tenants import (
     create_tenant_runtime,
+    owner_public_view,
     resolve_tenant,
     store_public_view,
     tenant_public_view,
@@ -15,57 +16,105 @@ from flonetic_server.tenants import (
 router = APIRouter()
 
 
-@router.get("/api/tenants")
-async def list_tenants():
-    """List available tenant workspaces for the demo UI."""
-    return {"tenants": [tenant_public_view(runtime) for runtime in tenants.values()]}
+def _slugify(value: str, fallback: str) -> str:
+    slug = "".join(char.lower() if char.isalnum() else "-" for char in value).strip("-")
+    while "--" in slug:
+        slug = slug.replace("--", "-")
+    return slug or fallback
 
 
-@router.post("/api/signup")
-async def signup_owner(payload: SignupPayload):
-    """Create a demo tenant workspace for a newly signed-up store owner."""
-    base_id = "".join(
-        char.lower() if char.isalnum() else "-"
-        for char in payload.business_name.strip()
-    ).strip("-") or "merchant"
+def _build_owner_session(runtime: dict, *, created: bool = False) -> dict:
+    return {
+        "owner": owner_public_view(runtime),
+        "tenant": tenant_public_view(runtime),
+        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
+        "session": {
+            "tenant_id": runtime["id"],
+            "created": created,
+        },
+    }
+
+
+def _find_existing_owner_workspace(payload: SignupPayload) -> Optional[dict]:
+    for runtime in tenants.values():
+        if runtime["owner"]["email"] != payload.owner_email:
+            continue
+        if any(store["shop_domain"] == payload.shop_domain for store in runtime["stores"]):
+            return runtime
+    return None
+
+
+def _next_available_tenant_id(base_id: str) -> str:
     tenant_id = base_id
     suffix = 2
     while tenant_id in tenants:
         tenant_id = f"{base_id}-{suffix}"
         suffix += 1
+    return tenant_id
 
-    shop_domain = payload.shop_domain.strip().replace("https://", "").replace("http://", "").strip("/")
+
+@router.get("/api/tenants")
+async def list_tenants():
+    """List available tenant workspaces."""
+    return {"tenants": [tenant_public_view(runtime) for runtime in tenants.values()]}
+
+
+@router.post("/api/signup")
+async def signup_owner(payload: SignupPayload):
+    """Create or select an owner workspace."""
+    if payload.tenant_id and payload.tenant_id in tenants:
+        runtime = tenants[payload.tenant_id]
+        if runtime["owner"]["email"] != payload.owner_email:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "tenant_owner_mismatch",
+                    "message": "That tenant is already associated with a different owner email.",
+                    "tenant_id": payload.tenant_id,
+                },
+            )
+        return _build_owner_session(runtime, created=False)
+
+    existing_runtime = _find_existing_owner_workspace(payload)
+    if existing_runtime:
+        return _build_owner_session(existing_runtime, created=False)
+
+    base_id = payload.tenant_id or _slugify(payload.business_name, "merchant")
+    tenant_id = base_id if payload.tenant_id else _next_available_tenant_id(base_id)
+    if tenant_id in tenants:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "tenant_id_unavailable",
+                "message": "That tenant_id is already in use.",
+                "tenant_id": tenant_id,
+            },
+        )
+
     runtime = create_tenant_runtime(
         tenant_id,
-        payload.business_name.strip(),
-        "New Shopify merchant",
-        payload.owner_name.strip(),
-        payload.owner_email.strip(),
+        payload.business_name,
+        "Shopify merchant",
+        payload.owner_name,
+        payload.owner_email,
         [
             {
-                "id": f"{tenant_id}-shopify",
-                "name": payload.business_name.strip(),
-                "region": "Primary market",
-                "shop_domain": shop_domain,
+                "id": f"{tenant_id}-primary",
+                "name": payload.store_name or payload.business_name,
+                "region": payload.store_region or "Primary market",
+                "service": "shopify",
+                "shop_domain": payload.shop_domain,
                 "connection_id": "shopify_us",
             },
         ],
     )
     tenants[tenant_id] = runtime
 
-    return {
-        "owner": runtime["owner"],
-        "tenant": tenant_public_view(runtime),
-        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
-    }
+    return _build_owner_session(runtime, created=True)
 
 
 @router.get("/api/me")
 async def get_current_owner(x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant")):
-    """Return the simulated signed-in store owner and their Shopify stores."""
+    """Return the selected store owner workspace."""
     runtime = resolve_tenant(x_flonetic_tenant)
-    return {
-        "owner": runtime["owner"],
-        "tenant": tenant_public_view(runtime),
-        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
-    }
+    return _build_owner_session(runtime)
