@@ -125,7 +125,6 @@ export default function App() {
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
   const [signupLoading, setSignupLoading] = useState<boolean>(false);
   const [signupForm, setSignupForm] = useState({
-    tenant_id: '',
     owner_name: '',
     owner_email: '',
     business_name: '',
@@ -186,7 +185,6 @@ export default function App() {
     const displayName = `Store${nextStoreNumber}`;
 
     return {
-      tenant_id: tenantId,
       owner_name: `${displayName} Owner`,
       owner_email: `owner@${tenantId}.com`,
       business_name: displayName,
@@ -211,7 +209,7 @@ export default function App() {
         const tenantList = data.tenants || [];
         setTenants(tenantList);
         setSignupForm((prev) =>
-          prev.tenant_id ? prev : buildSignupDefaults(tenantList),
+          prev.owner_email ? prev : buildSignupDefaults(tenantList),
         );
       }
     } catch (e) {
@@ -746,18 +744,6 @@ export default function App() {
                 <span>Create a new workspace</span>
               </div>
               <div className="signup-grid">
-                <input
-                  required
-                  value={signupForm.tenant_id}
-                  onChange={(e) =>
-                    setSignupForm((prev) => ({
-                      ...prev,
-                      tenant_id: e.target.value,
-                    }))
-                  }
-                  placeholder="Tenant ID"
-                  className="form-input glass-panel"
-                />
                 <input
                   required
                   value={signupForm.owner_name}
