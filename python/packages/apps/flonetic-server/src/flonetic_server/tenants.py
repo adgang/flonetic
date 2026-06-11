@@ -128,8 +128,25 @@ def tenant_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
 
 def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[str, Any]:
     connection_id = store["connection_id"]
-    connection = runtime["simulator"].connections.get(connection_id, {})
-    status = connection.get("status", {})
+    if runtime["simulate"]:
+        connection = runtime["simulator"].connections.get(connection_id, {})
+        status = connection.get("status", {})
+        return {
+            "id": store["id"],
+            "name": store["name"],
+            "region": store.get("region") or "Primary market",
+            "service": store.get("service") or "shopify",
+            "shop_domain": store["shop_domain"],
+            "connection_id": connection_id,
+            "created_at": store.get("created_at"),
+            "connection_status": status.get("setup_state", "NOT_CONNECTED"),
+            "sync_status": status.get("sync_state", "UNKNOWN"),
+            "schema_status": status.get("update_state", "UNKNOWN"),
+            "last_synced_at": connection.get("succeeded_at"),
+        }
+
+    has_credentials = bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"])
+    connection_status = "CREDENTIALS_PROVIDED" if has_credentials else "NOT_CONFIGURED"
     return {
         "id": store["id"],
         "name": store["name"],
@@ -138,10 +155,10 @@ def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[st
         "shop_domain": store["shop_domain"],
         "connection_id": connection_id,
         "created_at": store.get("created_at"),
-        "connection_status": status.get("setup_state", "NOT_CONNECTED"),
-        "sync_status": status.get("sync_state", "UNKNOWN"),
-        "schema_status": status.get("update_state", "UNKNOWN"),
-        "last_synced_at": connection.get("succeeded_at"),
+        "connection_status": connection_status,
+        "sync_status": "UNKNOWN",
+        "schema_status": "UNKNOWN",
+        "last_synced_at": None,
     }
 
 
