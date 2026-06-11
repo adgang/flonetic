@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header, HTTPException
 from flonetic_server.fivetran_groups import ensure_tenant_group
 from flonetic_server.mcp_client import FivetranMCPError, call_live_mcp_tool
 from flonetic_server.schemas import ActionPayload
-from flonetic_server.tenants import find_store_by_connection_id, resolve_tenant
+from flonetic_server.tenants import find_store_by_connection_id, persist_store_connection_id, resolve_tenant
 
 
 logger = logging.getLogger("flonetic.server")
@@ -161,6 +161,120 @@ def _fivetran_error_detail(code: str, message: str, *, connection_id: str, tenan
     }
 
 
+async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
+    """Create or resolve the live Fivetran connection for a tenant store."""
+    store = find_store_by_connection_id(runtime, connection_id)
+    desired_connection_id = store.get("connection_id") if store else connection_id
+    source_service = (store or {}).get("service") or _source_service_for_connection(desired_connection_id)
+    store = _store_for_connection(runtime, desired_connection_id) if source_service == "shopify" else None
+
+    try:
+        logger.info("Ensuring tenant Fivetran group before creating connection...")
+        group_id = await ensure_tenant_group(runtime)
+    except FivetranMCPError as e:
+        logger.error("Error ensuring tenant group: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail=_fivetran_error_detail(
+                "fivetran_group_resolution_failed",
+                str(e),
+                connection_id=desired_connection_id,
+                tenant_id=runtime["id"],
+            ),
+        ) from e
+    except Exception as e:
+        logger.error("Error ensuring tenant group: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail=_fivetran_error_detail(
+                "fivetran_group_resolution_failed",
+                (
+                    "Could not create or resolve the tenant Fivetran group. "
+                    "Confirm the API credentials can create groups, then retry."
+                ),
+                connection_id=desired_connection_id,
+                tenant_id=runtime["id"],
+            ),
+        ) from e
+
+    connection_request_body = _build_connection_request_body(desired_connection_id, group_id, store)
+    service = connection_request_body["service"]
+    fivetran_connection_id = (store or {}).get("fivetran_connection_id")
+
+    if fivetran_connection_id:
+        return fivetran_connection_id
+
+    try:
+        logger.info("Checking if live connection '%s' already exists...", desired_connection_id)
+        conns_res = await call_live_mcp_tool(
+            runtime,
+            "list_connections",
+            {"schema_file": "open-api-definitions/connections/list_connections.json"},
+        )
+        existing_conns = conns_res.get("data", {}).get("items", [])
+        for connection in existing_conns:
+            if _connection_matches_target(connection, desired_connection_id, group_id, service):
+                fivetran_connection_id = connection.get("id")
+                break
+    except FivetranMCPError as e:
+        logger.error("Error listing live connections: %s", e)
+        raise HTTPException(
+            status_code=502,
+            detail=_fivetran_error_detail(
+                "fivetran_connection_list_failed",
+                str(e),
+                connection_id=desired_connection_id,
+                tenant_id=runtime["id"],
+            ),
+        ) from e
+
+    if not fivetran_connection_id:
+        try:
+            logger.info(
+                f"Creating live Fivetran connection '{desired_connection_id}' "
+                f"for service '{connection_request_body['service']}'..."
+            )
+            conn_create_res = await call_live_mcp_tool(
+                runtime,
+                "create_connection",
+                {
+                    "schema_file": "open-api-definitions/connections/create_connection.json",
+                    "request_body": json.dumps(connection_request_body),
+                },
+            )
+            fivetran_connection_id = _extract_connection_id(conn_create_res)
+            if not fivetran_connection_id:
+                raise RuntimeError("Fivetran connection creation did not return a connection id.")
+            logger.info("Connection created: %s", fivetran_connection_id)
+        except HTTPException:
+            raise
+        except FivetranMCPError as e:
+            logger.error("Error creating connection: %s", e)
+            raise HTTPException(
+                status_code=502,
+                detail=_fivetran_error_detail(
+                    "fivetran_connection_creation_failed",
+                    str(e),
+                    connection_id=desired_connection_id,
+                    tenant_id=runtime["id"],
+                ),
+            ) from e
+        except Exception as e:
+            logger.error("Error creating connection: %s", e)
+            raise HTTPException(
+                status_code=502,
+                detail=_fivetran_error_detail(
+                    "fivetran_connection_creation_failed",
+                    f"Could not create Fivetran connection '{desired_connection_id}': {e}",
+                    connection_id=desired_connection_id,
+                    tenant_id=runtime["id"],
+                ),
+            ) from e
+
+    persist_store_connection_id(runtime, desired_connection_id, fivetran_connection_id)
+    return fivetran_connection_id
+
+
 def _build_quickstart_request_body(package_id: str, connection_id: str) -> dict:
     return {
         "type": "QUICKSTART",
@@ -189,108 +303,7 @@ async def generate_connect_card(
         return simulator.generate_connect_card(payload.connection_id)
 
     connection_id = payload.connection_id
-    source_service = _source_service_for_connection(connection_id)
-    store = _store_for_connection(runtime, connection_id) if source_service == "shopify" else None
-
-    try:
-        logger.info("Ensuring tenant Fivetran group before creating connection...")
-        group_id = await ensure_tenant_group(runtime)
-    except FivetranMCPError as e:
-        logger.error("Error ensuring tenant group: %s", e)
-        raise HTTPException(
-            status_code=502,
-            detail=_fivetran_error_detail(
-                "fivetran_group_resolution_failed",
-                str(e),
-                connection_id=connection_id,
-                tenant_id=runtime["id"],
-            ),
-        ) from e
-    except Exception as e:
-        logger.error("Error ensuring tenant group: %s", e)
-        raise HTTPException(
-            status_code=502,
-            detail=_fivetran_error_detail(
-                "fivetran_group_resolution_failed",
-                (
-                    "Could not create or resolve the tenant Fivetran group. "
-                    "Confirm the API credentials can create groups, then retry."
-                ),
-                connection_id=connection_id,
-                tenant_id=runtime["id"],
-            ),
-        ) from e
-
-    connection_request_body = _build_connection_request_body(connection_id, group_id, store)
-    service = connection_request_body["service"]
-    fivetran_connection_id: Optional[str] = None
-
-    try:
-        logger.info("Checking if live connection '%s' already exists...", connection_id)
-        conns_res = await call_live_mcp_tool(
-            runtime,
-            "list_connections",
-            {"schema_file": "open-api-definitions/connections/list_connections.json"},
-        )
-        existing_conns = conns_res.get("data", {}).get("items", [])
-        for connection in existing_conns:
-            if _connection_matches_target(connection, connection_id, group_id, service):
-                fivetran_connection_id = connection.get("id")
-                break
-    except FivetranMCPError as e:
-        logger.error("Error listing live connections: %s", e)
-        raise HTTPException(
-            status_code=502,
-            detail=_fivetran_error_detail(
-                "fivetran_connection_list_failed",
-                str(e),
-                connection_id=connection_id,
-                tenant_id=runtime["id"],
-            ),
-        ) from e
-
-    if not fivetran_connection_id:
-        try:
-            logger.info(
-                f"Creating live Fivetran connection '{connection_id}' "
-                f"for service '{connection_request_body['service']}'..."
-            )
-            conn_create_res = await call_live_mcp_tool(
-                runtime,
-                "create_connection",
-                {
-                    "schema_file": "open-api-definitions/connections/create_connection.json",
-                    "request_body": json.dumps(connection_request_body),
-                },
-            )
-            fivetran_connection_id = _extract_connection_id(conn_create_res)
-            if not fivetran_connection_id:
-                raise RuntimeError("Fivetran connection creation did not return a connection id.")
-            logger.info("Connection created: %s", fivetran_connection_id)
-        except HTTPException:
-            raise
-        except FivetranMCPError as e:
-            logger.error("Error creating connection: %s", e)
-            raise HTTPException(
-                status_code=502,
-                detail=_fivetran_error_detail(
-                    "fivetran_connection_creation_failed",
-                    str(e),
-                    connection_id=connection_id,
-                    tenant_id=runtime["id"],
-                ),
-            ) from e
-        except Exception as e:
-            logger.error("Error creating connection: %s", e)
-            raise HTTPException(
-                status_code=502,
-                detail=_fivetran_error_detail(
-                    "fivetran_connection_creation_failed",
-                    f"Could not create Fivetran connection '{connection_id}': {e}",
-                    connection_id=connection_id,
-                    tenant_id=runtime["id"],
-                ),
-            ) from e
+    fivetran_connection_id = await ensure_live_connection(runtime, connection_id)
 
     logger.info("Generating Connect Card token for connection '%s'...", fivetran_connection_id)
     try:

@@ -29,8 +29,9 @@ def create_tenant_runtime(
     has_live_credentials = bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))
     now = created_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     owner_created_at = owner_created_at or now
-    normalized_stores = [
-        {
+    normalized_stores = []
+    for store in stores:
+        normalized_store = {
             "id": store["id"],
             "name": store["name"],
             "region": store.get("region") or "Primary market",
@@ -39,8 +40,9 @@ def create_tenant_runtime(
             "connection_id": store["connection_id"],
             "created_at": store.get("created_at") or now,
         }
-        for store in stores
-    ]
+        if store.get("fivetran_connection_id"):
+            normalized_store["fivetran_connection_id"] = store["fivetran_connection_id"]
+        normalized_stores.append(normalized_store)
     return {
         "table_id": table_id,
         "id": tenant_id,
@@ -188,6 +190,16 @@ def persist_fivetran_group_id(runtime: Dict[str, Any]) -> None:
         _tenant_db.update_fivetran_group_id(runtime["id"], group_id)
 
 
+def persist_store_connection_id(runtime: Dict[str, Any], connection_id: str, fivetran_connection_id: str) -> None:
+    for store in runtime.get("stores", []):
+        if store.get("connection_id") == connection_id or store.get("fivetran_connection_id") == connection_id:
+            store["fivetran_connection_id"] = fivetran_connection_id
+            break
+    if _tenant_db:
+        _tenant_db.update_stores(runtime["id"], runtime.get("stores", []))
+    tenants[runtime["id"]] = runtime
+
+
 def delete_tenant_runtime(tenant_id: str) -> None:
     if _tenant_db:
         _tenant_db.delete_tenant(tenant_id)
@@ -257,7 +269,11 @@ def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[st
 
 def find_store_by_connection_id(runtime: Dict[str, Any], connection_id: str) -> Optional[Dict[str, str]]:
     return next(
-        (store for store in runtime["stores"] if store["connection_id"] == connection_id),
+        (
+            store
+            for store in runtime["stores"]
+            if store["connection_id"] == connection_id or store.get("fivetran_connection_id") == connection_id
+        ),
         None,
     )
 

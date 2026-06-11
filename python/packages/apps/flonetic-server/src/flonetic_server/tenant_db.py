@@ -142,6 +142,17 @@ class TenantDatabase:
                 (fivetran_group_id, tenant_id),
             )
 
+    def update_stores(self, tenant_id: str, stores: list[dict[str, Any]]) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                """
+                UPDATE app_state.tenants
+                SET stores = %s::jsonb, updated_at = now()
+                WHERE tenant_id = %s
+                """,
+                (json.dumps(stores), tenant_id),
+            )
+
     def delete_tenant(self, tenant_id: str) -> None:
         with self.connect() as conn:
             conn.execute("DELETE FROM app_state.tenants WHERE tenant_id = %s", (tenant_id,))
