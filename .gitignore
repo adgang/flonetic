@@ -9,6 +9,8 @@ build/
 .turbo/
 .next/
 .vite/
+.google-agents-cli/
+app/.adk/
 
 .venv/
 __pycache__/

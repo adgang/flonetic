@@ -1,6 +1,10 @@
 import os
+import logging
 
 from dotenv import find_dotenv, load_dotenv
+
+
+logger = logging.getLogger("flonetic.server")
 
 
 def load_environment() -> None:
@@ -14,6 +18,13 @@ def load_environment() -> None:
 load_environment()
 
 from flonetic_server.app import create_app  # noqa: E402
+from flonetic_server.vertex_ai import initialize_vertex_ai  # noqa: E402
+
+
+try:
+    initialize_vertex_ai()
+except Exception as e:
+    logger.warning("Vertex AI SDK initialization skipped: %s", e)
 
 app = create_app()
 

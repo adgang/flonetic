@@ -4,10 +4,15 @@ version = "0.1.0"
 description = "Data flow agent"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "flonetic-server",
+]
 
 [tool.uv.workspace]
 members = ["python/packages/apps/*", "python/packages/libs/*"]
+
+[tool.uv.sources]
+flonetic-server = { workspace = true }
 
 [dependency-groups]
 dev = []

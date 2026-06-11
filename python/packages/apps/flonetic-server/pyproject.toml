@@ -9,6 +9,8 @@ description = "Flonetic Python backend agent server"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110.0",
+    "google-adk[gcp]>=2.0.0,<3.0.0",
+    "google-cloud-aiplatform[agent_engines,adk]>=1.157.0",
     "uvicorn>=0.28.0",
     "google-genai>=0.1.0",
     "mcp>=1.2.0",
