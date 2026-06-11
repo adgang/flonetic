@@ -37,7 +37,7 @@ Run the Python API server:
 uv run -m flonetic_server.main
 ```
 
-The server will start on `http://127.0.0.1:8000`.
+The server will start on `http://127.0.0.1:8001`.
 
 ### 3. Run the React Frontend
 

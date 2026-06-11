@@ -30,7 +30,7 @@ app.add_middleware(
 
 simulator = FivetranSimulator()
 state = {
-    "simulate": True,
+    "simulate": not (bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))),
     "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
     "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
     "gemini_api_key": os.getenv("GEMINI_API_KEY", ""),
@@ -150,12 +150,88 @@ async def generate_connect_card(payload: ActionPayload):
         res = simulator.generate_connect_card(payload.connection_id)
         return res
     else:
-        # In live mode, we'd call the MCP tool: create_connect_card
+        # In live mode:
+        connection_id = payload.connection_id
+        
+        # 1. Check if connection already exists
+        try:
+            logger.info(f"Checking if live connection '{connection_id}' exists...")
+            conns_res = await call_live_mcp_tool(
+                "list_connections",
+                {"schema_file": "open-api-definitions/connections/list_connections.json"}
+            )
+            existing_conns = conns_res.get("data", {}).get("items", [])
+            conn_exists = any(c.get("id") == connection_id for c in existing_conns)
+        except Exception as e:
+            logger.error(f"Error listing live connections: {e}")
+            conn_exists = False
+
+        if not conn_exists:
+            # 2. Get or create a destination group ID
+            group_id = None
+            try:
+                logger.info("Fetching Fivetran destination groups...")
+                groups_res = await call_live_mcp_tool(
+                    "list_groups",
+                    {"schema_file": "open-api-definitions/groups/list_all_groups.json"}
+                )
+                groups = groups_res.get("data", {}).get("items", [])
+                if groups:
+                    group_id = groups[0].get("id")
+                    logger.info(f"Using existing Fivetran group: {group_id}")
+            except Exception as e:
+                logger.error(f"Error fetching groups: {e}")
+
+            if not group_id:
+                try:
+                    logger.info("Creating a new destination group 'Flonetic Analytics'...")
+                    group_create_res = await call_live_mcp_tool(
+                        "create_group",
+                        {
+                            "schema_file": "open-api-definitions/groups/create_group.json",
+                            "request_body": json.dumps({"name": "Flonetic Analytics"})
+                        }
+                    )
+                    group_id = group_create_res.get("data", {}).get("id")
+                    logger.info(f"Created group: {group_id}")
+                except Exception as e:
+                    logger.error(f"Error creating group: {e}")
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"Could not resolve Fivetran destination group: {str(e)}"
+                    )
+
+            # 3. Create connection in Fivetran
+            service = "shopify" if "shopify" in connection_id.lower() else "stripe"
+            try:
+                logger.info(f"Creating live Fivetran connection '{connection_id}' for service '{service}'...")
+                conn_create_res = await call_live_mcp_tool(
+                    "create_connection",
+                    {
+                        "schema_file": "open-api-definitions/connections/create_connection.json",
+                        "request_body": json.dumps({
+                            "service": service,
+                            "group_id": group_id,
+                            "schema": connection_id,
+                            "config": {}
+                        })
+                    }
+                )
+                logger.info(f"Connection created: {conn_create_res}")
+            except Exception as e:
+                logger.error(f"Error creating connection: {e}")
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Could not create Fivetran connection '{connection_id}': {str(e)}"
+                )
+
+        # 4. Generate the connect card
+        logger.info(f"Generating Connect Card token for connection '{connection_id}'...")
         res = await call_live_mcp_tool(
             "create_connect_card",
             {
-                "schema_file": "open-api-definitions/connections/create_connect_card.json",
-                "connection_id": payload.connection_id,
+                "schema_file": "open-api-definitions/connections/connect_card.json",
+                "connection_id": connection_id,
                 "request_body": "{}"
             }
         )
@@ -168,14 +244,48 @@ async def provision_quickstarts(payload: ActionPayload):
         res = simulator.provision_quickstart_models(payload.connection_id)
         return res
     else:
-        # In live mode, we'd call create_transformation MCP tool using the appropriate package_id
+        # In live mode:
+        # Get connection details to find the service type
+        try:
+            conn_details = await call_live_mcp_tool(
+                "get_connection_details",
+                {
+                    "schema_file": "open-api-definitions/connections/connection_details.json",
+                    "connection_id": payload.connection_id
+                }
+            )
+            service = conn_details.get("data", {}).get("service", "shopify")
+        except Exception:
+            service = "shopify"
+
+        # List package metadata to find matching package definition ID
+        package_id = None
+        try:
+            packages_res = await call_live_mcp_tool(
+                "list_transformation_package_metadata",
+                {"schema_file": "open-api-definitions/transformations/transformation_package_metadata_list.json"}
+            )
+            packages = packages_res.get("data", {}).get("items", [])
+            for p in packages:
+                p_id = p.get("id", "")
+                if service.lower() in p_id.lower():
+                    package_id = p_id
+                    break
+        except Exception as e:
+            logger.error(f"Error fetching package metadata: {e}")
+
+        if not package_id:
+            # Fallback package IDs
+            package_id = "shopify" if service == "shopify" else "stripe"
+
+        logger.info(f"Provisioning Quickstart transformation for package '{package_id}'...")
         res = await call_live_mcp_tool(
             "create_transformation",
             {
                 "schema_file": "open-api-definitions/transformations/create_transformation.json",
                 "request_body": json.dumps({
                     "type": "QUICKSTART",
-                    "package_id": "shopify_package_id", # Simulated package ID
+                    "package_id": package_id,
                     "connection_id": payload.connection_id
                 })
             }
@@ -488,7 +598,7 @@ async def chat_with_agent(payload: ChatPayload):
 
 def main():
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8001)
 
 if __name__ == "__main__":
     main()
