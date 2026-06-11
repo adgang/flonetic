@@ -63,6 +63,28 @@ def _safe_error_message(error: BaseException, runtime: Mapping[str, Any] | None 
     return str(_redact(str(error), secrets))
 
 
+def _flatten_error_messages(error: BaseException) -> list[str]:
+    errors = getattr(error, "exceptions", None)
+    if not errors:
+        return [str(error)]
+
+    messages = []
+    for nested_error in errors:
+        messages.extend(_flatten_error_messages(nested_error))
+    return messages or [str(error)]
+
+
+def _safe_client_error_message(error: BaseException, runtime: Mapping[str, Any]) -> str:
+    messages = [
+        _safe_error_message(Exception(message), runtime)
+        for message in _flatten_error_messages(error)
+        if message
+    ]
+    if not messages:
+        return _safe_error_message(error, runtime)
+    return "; ".join(dict.fromkeys(messages))
+
+
 @lru_cache(maxsize=1)
 def _tool_registry() -> dict[str, dict[str, Any]]:
     server_path = os.path.join(_flonetic_root(), "python", "packages", "libs", "fivetran-mcp", "server.py")
@@ -233,7 +255,7 @@ async def call_live_mcp_tool(runtime: Dict[str, Any], tool_name: str, arguments:
         raise
     except Exception as e:
         raise FivetranMCPError(
-            f"Failed to call Fivetran MCP tool '{tool_name}': {_safe_error_message(e, runtime)}",
+            f"Failed to call Fivetran MCP tool '{tool_name}': {_safe_client_error_message(e, runtime)}",
             tool_name=tool_name,
             code="client_error",
         ) from e

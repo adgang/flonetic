@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
-from flonetic_server.mcp_client import FivetranMCPError
+from flonetic_server.mcp_client import FivetranMCPError, _safe_client_error_message
 from flonetic_server.routes import fivetran, owner
 from flonetic_server.schemas import ActionPayload, SignupPayload
 from flonetic_server.tenants import (
@@ -289,3 +289,24 @@ def test_structured_fivetran_errors_are_returned_cleanly(monkeypatch):
         "connection_id": "shopify_error_tenant",
         "tenant_id": "error-tenant",
     }
+
+
+def test_mcp_client_error_message_unwraps_exception_groups():
+    grouped_error = ExceptionGroup(
+        "unhandled errors in a TaskGroup",
+        [
+            RuntimeError("Fivetran API error: 403 - account cannot list groups"),
+        ],
+    )
+
+    message = _safe_client_error_message(
+        grouped_error,
+        {
+            "fivetran_api_key": "key",
+            "fivetran_api_secret": "secret",
+        },
+    )
+
+    assert "TaskGroup" not in message
+    assert "Fivetran API error: 403" in message
+    assert "account cannot list groups" in message
