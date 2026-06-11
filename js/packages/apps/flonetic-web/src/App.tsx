@@ -432,6 +432,19 @@ export default function App() {
       'message' in detail &&
       typeof detail.message === 'string'
     ) {
+      if (
+        'retry_after_seconds' in detail &&
+        typeof detail.retry_after_seconds === 'number'
+      ) {
+        const minutes = Math.max(1, Math.ceil(detail.retry_after_seconds / 60));
+        return `${detail.message} Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+      }
+      if (
+        'retry_after_at' in detail &&
+        typeof detail.retry_after_at === 'string'
+      ) {
+        return `${detail.message} Try again after ${detail.retry_after_at}.`;
+      }
       return detail.message;
     }
     return 'Flowgent could not prepare the live data-flow source.';

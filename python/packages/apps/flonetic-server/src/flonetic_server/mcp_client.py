@@ -1,4 +1,6 @@
 import ast
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import logging
 import os
@@ -13,20 +15,30 @@ logger = logging.getLogger("flonetic.server")
 class FivetranMCPError(RuntimeError):
     """Readable, structured error for live Fivetran MCP failures."""
 
-    def __init__(self, message: str, *, tool_name: str | None = None, code: str = "fivetran_mcp_error"):
+    def __init__(
+        self,
+        message: str,
+        *,
+        tool_name: str | None = None,
+        code: str = "fivetran_mcp_error",
+        metadata: Mapping[str, Any] | None = None,
+    ):
         self.code = code
         self.tool_name = tool_name
+        self.metadata = dict(metadata or {})
         super().__init__(message)
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         payload = {"code": self.code, "message": str(self)}
         if self.tool_name:
             payload["tool"] = self.tool_name
+        payload.update(self.metadata)
         return payload
 
 
 _SENSITIVE_KEY_PATTERN = re.compile(r"(api[_-]?key|api[_-]?secret|authorization|token|password|secret)", re.I)
 _BASIC_AUTH_PATTERN = re.compile(r"Basic\s+[A-Za-z0-9+/=]+")
+_RATE_LIMIT_SUFFIX_PATTERN = re.compile(r"\s*\|\s*rate_limit=(\{.*\})\s*$")
 
 
 def _flonetic_root() -> str:
@@ -61,6 +73,77 @@ def _safe_error_message(error: BaseException, runtime: Mapping[str, Any] | None 
             str(runtime.get("fivetran_api_secret") or ""),
         )
     return str(_redact(str(error), secrets))
+
+
+def _parse_retry_after_seconds(value: str) -> int | None:
+    text = value.strip()
+    if not text:
+        return None
+    if text.isdigit():
+        return max(0, int(text))
+    try:
+        retry_at = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=timezone.utc)
+    return max(0, int((retry_at - datetime.now(timezone.utc)).total_seconds()))
+
+
+def _parse_retry_reset_at(value: str) -> str | None:
+    text = value.strip()
+    if not text:
+        return None
+    if text.isdigit():
+        timestamp = int(text)
+        if timestamp > 10_000_000_000:
+            timestamp = timestamp // 1000
+        try:
+            return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+        except (OSError, OverflowError, ValueError):
+            return None
+    try:
+        retry_at = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=timezone.utc)
+    return retry_at.astimezone(timezone.utc).isoformat()
+
+
+def _extract_rate_limit_metadata(message: str) -> tuple[str, dict[str, Any]]:
+    match = _RATE_LIMIT_SUFFIX_PATTERN.search(message)
+    if not match:
+        return message, {}
+
+    try:
+        headers = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return message, {}
+    if not isinstance(headers, dict):
+        return message, {}
+
+    normalized_headers = {str(key).lower(): str(value) for key, value in headers.items() if value is not None}
+    metadata: dict[str, Any] = {"rate_limit_headers": normalized_headers}
+
+    retry_after = normalized_headers.get("retry-after")
+    if retry_after:
+        retry_after_seconds = _parse_retry_after_seconds(retry_after)
+        if retry_after_seconds is not None:
+            metadata["retry_after_seconds"] = retry_after_seconds
+
+    reset_header = (
+        normalized_headers.get("ratelimit-reset")
+        or normalized_headers.get("rate-limit-reset")
+        or normalized_headers.get("x-ratelimit-reset")
+        or normalized_headers.get("x-rate-limit-reset")
+    )
+    if reset_header:
+        retry_after_at = _parse_retry_reset_at(reset_header)
+        if retry_after_at:
+            metadata["retry_after_at"] = retry_after_at
+
+    return _RATE_LIMIT_SUFFIX_PATTERN.sub("", message).strip(), metadata
 
 
 def _flatten_error_messages(error: BaseException) -> list[str]:
@@ -197,9 +280,10 @@ def _parse_mcp_result(result: Any, tool_name: str, runtime: Mapping[str, Any]) -
 
     text_data = "\n".join(_content_text(item) for item in content).strip()
     text_data = _safe_error_message(Exception(text_data), runtime)
+    text_data, metadata = _extract_rate_limit_metadata(text_data)
 
     if getattr(result, "isError", False) or text_data.startswith(("Error:", "Fivetran API error:")):
-        raise FivetranMCPError(text_data, tool_name=tool_name, code="tool_call_failed")
+        raise FivetranMCPError(text_data, tool_name=tool_name, code="tool_call_failed", metadata=metadata)
 
     try:
         parsed = json.loads(text_data)

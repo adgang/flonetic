@@ -1,9 +1,10 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 
-from flonetic_server.mcp_client import FivetranMCPError, _safe_client_error_message
+from flonetic_server.mcp_client import FivetranMCPError, _parse_mcp_result, _safe_client_error_message
 from flonetic_server.routes import fivetran, owner
 from flonetic_server.schemas import ActionPayload, SignupPayload
 from flonetic_server.tenants import (
@@ -320,6 +321,82 @@ def test_structured_fivetran_errors_are_returned_cleanly(monkeypatch):
         "message": "Fivetran list failed",
         "connection_id": "shopify_error_tenant",
         "tenant_id": "error-tenant",
+    }
+
+
+def test_fivetran_error_detail_preserves_rate_limit_metadata(monkeypatch):
+    runtime = create_tenant_runtime(
+        "limited-tenant",
+        "Limited Tenant",
+        "Shopify merchant",
+        "Owner",
+        "owner@example.com",
+        [
+            {
+                "id": "limited-tenant-primary",
+                "name": "Limited Tenant",
+                "service": "shopify",
+                "shop_domain": "limited-tenant.myshopify.com",
+                "connection_id": "shopify_limited_tenant",
+            }
+        ],
+        simulate=False,
+    )
+
+    async def fake_group(current_runtime):
+        return "group_limited"
+
+    async def fake_call(current_runtime, tool, args):
+        raise FivetranMCPError(
+            "Fivetran API error: 429 - Max API calls allowed",
+            tool_name=tool,
+            code="tool_call_failed",
+            metadata={
+                "rate_limit_headers": {"retry-after": "3600"},
+                "retry_after_seconds": 3600,
+            },
+        )
+
+    monkeypatch.setattr(fivetran, "ensure_tenant_group", fake_group)
+    monkeypatch.setattr(fivetran, "call_live_mcp_tool", fake_call)
+
+    with pytest.raises(HTTPException) as exc_info:
+        run_async(fivetran.ensure_live_connection(runtime, "shopify_limited_tenant"))
+
+    assert exc_info.value.status_code == 502
+    assert exc_info.value.detail["code"] == "fivetran_connection_list_failed"
+    assert exc_info.value.detail["retry_after_seconds"] == 3600
+    assert exc_info.value.detail["rate_limit_headers"] == {"retry-after": "3600"}
+
+
+def test_mcp_result_parses_rate_limit_suffix():
+    result = SimpleNamespace(
+        content=[
+            SimpleNamespace(
+                text=(
+                    "Fivetran API error: 429 - Max API calls allowed "
+                    '| rate_limit={"retry-after": "120", "x-ratelimit-remaining": "0"}'
+                )
+            )
+        ],
+        isError=False,
+    )
+
+    with pytest.raises(FivetranMCPError) as exc_info:
+        _parse_mcp_result(
+            result,
+            "list_groups",
+            {
+                "fivetran_api_key": "key",
+                "fivetran_api_secret": "secret",
+            },
+        )
+
+    assert str(exc_info.value) == "Fivetran API error: 429 - Max API calls allowed"
+    assert exc_info.value.metadata["retry_after_seconds"] == 120
+    assert exc_info.value.metadata["rate_limit_headers"] == {
+        "retry-after": "120",
+        "x-ratelimit-remaining": "0",
     }
 
 

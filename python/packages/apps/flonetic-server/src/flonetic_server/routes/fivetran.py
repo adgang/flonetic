@@ -158,13 +158,25 @@ def _connection_matches_target(connection: dict, connection_id: str, group_id: s
     )
 
 
-def _fivetran_error_detail(code: str, message: str, *, connection_id: str, tenant_id: str) -> dict:
-    return {
+def _fivetran_error_detail(
+    code: str,
+    message: str,
+    *,
+    connection_id: str,
+    tenant_id: str,
+    fivetran_error: Optional[FivetranMCPError] = None,
+) -> dict:
+    detail = {
         "code": code,
         "message": message,
         "connection_id": connection_id,
         "tenant_id": tenant_id,
     }
+    if fivetran_error:
+        for key in ("rate_limit_headers", "retry_after_seconds", "retry_after_at"):
+            if key in fivetran_error.metadata:
+                detail[key] = fivetran_error.metadata[key]
+    return detail
 
 
 async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
@@ -186,6 +198,7 @@ async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
                 str(e),
                 connection_id=desired_connection_id,
                 tenant_id=runtime["id"],
+                fivetran_error=e,
             ),
         ) from e
     except Exception as e:
@@ -231,6 +244,7 @@ async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
                 str(e),
                 connection_id=desired_connection_id,
                 tenant_id=runtime["id"],
+                fivetran_error=e,
             ),
         ) from e
 
@@ -263,6 +277,7 @@ async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
                     str(e),
                     connection_id=desired_connection_id,
                     tenant_id=runtime["id"],
+                    fivetran_error=e,
                 ),
             ) from e
         except Exception as e:
@@ -354,6 +369,7 @@ async def generate_connect_card(
                 str(e),
                 connection_id=connection_id,
                 tenant_id=runtime["id"],
+                fivetran_error=e,
             ),
         ) from e
 
