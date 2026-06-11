@@ -3,7 +3,14 @@ import json
 
 import pytest
 
-from flonetic_server.flowgent_adk import get_workspace_state, list_data_connections
+from flonetic_server.flowgent_adk import (
+    diagnose_pipeline,
+    get_source_status,
+    get_storefront_sources,
+    get_workspace_state,
+    inspect_schema_drift,
+    list_data_connections,
+)
 from flonetic_server.flowgent_runner import redact_trace_value
 from flonetic_server.flowgent_tools_cli import redact_output, run_cli
 from flonetic_server.tenants import create_tenant_runtime, tenants
@@ -80,6 +87,64 @@ def test_list_data_connections_uses_simulated_runtime_without_live_calls():
     assert response["data"]["items"]
 
 
+def test_get_storefront_sources_uses_tenant_runtime():
+    runtime = create_tenant_runtime(
+        "source-agent",
+        "Source Agent",
+        "Shopify merchant",
+        "Owner",
+        "owner@example.com",
+        [
+            {
+                "id": "source-agent-primary",
+                "name": "Source Agent Store",
+                "service": "shopify",
+                "shop_domain": "source-agent.myshopify.com",
+                "connection_id": "shopify_us",
+            }
+        ],
+        simulate=True,
+    )
+    tenants["source-agent"] = runtime
+
+    response = run_async(get_storefront_sources(ToolContextStub("source-agent")))
+
+    assert response["status"] == "success"
+    assert response["tenant"]["id"] == "source-agent"
+    assert response["data"]["items"][0]["connection_id"] == "shopify_us"
+    assert response["data"]["items"][0]["connection_status"] == "CONNECTED"
+
+
+def test_get_source_status_reports_failed_setup_tests():
+    response = run_async(get_source_status("shopify_eu", ToolContextStub("northstar")))
+
+    assert response["status"] == "success"
+    assert response["source_status"]["has_failures"] is True
+    assert response["failed_setup_tests"][0]["name"] == "API Authentication"
+
+
+def test_inspect_schema_drift_reports_disabled_columns():
+    response = run_async(inspect_schema_drift("shopify_us", ToolContextStub("northstar")))
+
+    assert response["status"] == "success"
+    assert response["needs_review"] is True
+    assert response["disabled_column_count"] == 3
+    assert {column["column"] for column in response["disabled_columns"]} == {
+        "phone_number",
+        "loyalty_tier",
+        "sizing_feedback",
+    }
+
+
+def test_diagnose_pipeline_combines_status_schema_and_logs():
+    response = run_async(diagnose_pipeline("shopify_eu", ToolContextStub("northstar")))
+
+    assert response["status"] == "success"
+    assert response["summary"] == "Issues found; review evidence and next steps."
+    assert any("API Authentication" in issue for issue in response["issues"])
+    assert response["recent_logs"][0]["connector_id"] == "shopify_eu"
+
+
 def test_flowgent_tools_cli_outputs_workspace_state(capsys):
     runtime = create_tenant_runtime(
         "cli-agent",
@@ -106,6 +171,15 @@ def test_flowgent_tools_cli_outputs_workspace_state(capsys):
     assert exit_code == 0
     assert output["tenant"]["id"] == "cli-agent"
     assert output["simulate"] is True
+
+
+def test_flowgent_tools_cli_outputs_diagnosis(capsys):
+    exit_code = run_async(run_cli(["diagnose", "shopify_eu"]))
+    output = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0
+    assert output["connection_id"] == "shopify_eu"
+    assert output["source_status"]["source_status"]["has_failures"] is True
 
 
 def test_flowgent_tools_cli_redacts_sensitive_output():

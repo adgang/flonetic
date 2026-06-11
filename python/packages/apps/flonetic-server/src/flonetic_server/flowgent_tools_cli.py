@@ -7,11 +7,15 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Sequence
 
 from flonetic_server.flowgent_adk import (
+    diagnose_pipeline,
     get_data_connection_details,
     get_data_connection_schema,
     get_return_rates,
     get_revenue_metrics,
+    get_source_status,
+    get_storefront_sources,
     get_workspace_state,
+    inspect_schema_drift,
     list_data_connections,
 )
 
@@ -53,12 +57,28 @@ async def run_connections(context: CliToolContext, args: argparse.Namespace) -> 
     return await list_data_connections(context)
 
 
+async def run_storefront_sources(context: CliToolContext, args: argparse.Namespace) -> dict:
+    return await get_storefront_sources(context)
+
+
 async def run_connection(context: CliToolContext, args: argparse.Namespace) -> dict:
     return await get_data_connection_details(args.connection_id, context)
 
 
+async def run_source_status(context: CliToolContext, args: argparse.Namespace) -> dict:
+    return await get_source_status(args.connection_id, context)
+
+
 async def run_schema(context: CliToolContext, args: argparse.Namespace) -> dict:
     return await get_data_connection_schema(args.connection_id, context)
+
+
+async def run_schema_drift(context: CliToolContext, args: argparse.Namespace) -> dict:
+    return await inspect_schema_drift(args.connection_id, context)
+
+
+async def run_diagnose(context: CliToolContext, args: argparse.Namespace) -> dict:
+    return await diagnose_pipeline(args.connection_id, context)
 
 
 async def run_revenue(context: CliToolContext, args: argparse.Namespace) -> dict:
@@ -100,6 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
     ).set_defaults(
         runner=run_connections,
     )
+    subparsers.add_parser(
+        "storefront-sources",
+        help="List tenant storefronts with their configured source ids.",
+        parents=[common_parser],
+    ).set_defaults(
+        runner=run_storefront_sources,
+    )
 
     connection_parser = subparsers.add_parser(
         "connection",
@@ -109,6 +136,14 @@ def build_parser() -> argparse.ArgumentParser:
     connection_parser.add_argument("connection_id")
     connection_parser.set_defaults(runner=run_connection)
 
+    source_status_parser = subparsers.add_parser(
+        "source-status",
+        help="Return a concise source status summary.",
+        parents=[common_parser],
+    )
+    source_status_parser.add_argument("connection_id")
+    source_status_parser.set_defaults(runner=run_source_status)
+
     schema_parser = subparsers.add_parser(
         "schema",
         help="Return schema configuration for one tenant data connection.",
@@ -116,6 +151,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     schema_parser.add_argument("connection_id")
     schema_parser.set_defaults(runner=run_schema)
+
+    schema_drift_parser = subparsers.add_parser(
+        "schema-drift",
+        help="Inspect disabled schema columns for one tenant data connection.",
+        parents=[common_parser],
+    )
+    schema_drift_parser.add_argument("connection_id")
+    schema_drift_parser.set_defaults(runner=run_schema_drift)
+
+    diagnose_parser = subparsers.add_parser(
+        "diagnose",
+        help="Diagnose one tenant data connection using read-only evidence.",
+        parents=[common_parser],
+    )
+    diagnose_parser.add_argument("connection_id")
+    diagnose_parser.set_defaults(runner=run_diagnose)
 
     subparsers.add_parser("revenue", help="Return revenue metrics.", parents=[common_parser]).set_defaults(
         runner=run_revenue,
