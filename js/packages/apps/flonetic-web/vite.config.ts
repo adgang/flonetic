@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => {
     ...loadEnv(environment, repoRoot, ''),
     ...process.env,
   };
-  const backendHost = env.FLONETIC_HOST || '127.0.0.1';
+  const backendHost =
+    env.FLONETIC_HOST === '0.0.0.0' || !env.FLONETIC_HOST
+      ? '127.0.0.1'
+      : env.FLONETIC_HOST;
   const backendPort = Number(env.FLONETIC_PORT || 8001);
   const defaultBackendTarget = `http://${backendHost}:${backendPort}`;
   const backendTarget =

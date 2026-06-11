@@ -415,7 +415,9 @@ export default function App() {
       }
     } catch (e) {
       console.error(e);
-      setOnboardingError('Could not reach the Flonetic backend.');
+      setOnboardingError(
+        'Could not reach the Flonetic backend. Ensure the API server is running with `uv run -m flonetic_server.main`.',
+      );
       setOnboardingOpen(true);
     }
   };
@@ -534,6 +536,19 @@ export default function App() {
   const connectionSummary = isSimulationMode
     ? `${connectedStoreCount} of ${ownedStores.length} storefronts connected in simulation`
     : `${connectedStoreCount} of ${ownedStores.length} storefronts with credentials configured`;
+  const connectorDisplayName = (connId: string) => {
+    const normalized = connId.toLowerCase();
+    if (normalized === 'shopify_us' || normalized === 'shopify_eu') {
+      return 'Shopify storefront';
+    }
+    if (normalized === 'stripe_payments') {
+      return 'Stripe payments';
+    }
+    if (normalized === 'square_payments') {
+      return 'Square payments';
+    }
+    return connId.replace('_', ' ');
+  };
 
   const resolveStoreConnectionState = (store: OwnedStore) => {
     if (isSimulationMode) {
@@ -1709,7 +1724,12 @@ export default function App() {
                 </div>
                 <div className="iframe-content">
                   <Database size={48} className="hub-glow-icon mb-4" />
-                  <h3>Authorize {onboardingTarget}</h3>
+                  <h3>
+                    Authorize{' '}
+                    {onboardingTarget
+                      ? connectorDisplayName(onboardingTarget)
+                      : ''}
+                  </h3>
                   {connectCardUrl && (
                     <a
                       href={connectCardUrl}
