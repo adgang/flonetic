@@ -1,8 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Database, Play, CheckCircle2, 
-  XCircle, Send, Settings, Sparkles, RefreshCw, Terminal,
-  ChevronDown, ChevronUp, ShieldCheck, HelpCircle, TrendingUp, AlertTriangle
+import {
+  Database,
+  Play,
+  CheckCircle2,
+  XCircle,
+  Send,
+  Settings,
+  Sparkles,
+  RefreshCw,
+  Terminal,
+  ChevronDown,
+  ChevronUp,
+  ShieldCheck,
+  HelpCircle,
+  TrendingUp,
+  AlertTriangle,
 } from 'lucide-react';
 import './App.css';
 
@@ -57,11 +69,14 @@ interface KPIs {
     net_revenue: number;
     is_eu_syncing: boolean;
   };
-  returns: Record<string, {
-    sold: number;
-    returned: number;
-    reason: string;
-  }>;
+  returns: Record<
+    string,
+    {
+      sold: number;
+      returned: number;
+      reason: string;
+    }
+  >;
 }
 
 interface QuickstartModels {
@@ -70,7 +85,6 @@ interface QuickstartModels {
   stripe_payments?: string;
 }
 
-
 export default function App() {
   // Application State
   const [simulate, setSimulate] = useState<boolean>(true);
@@ -78,20 +92,29 @@ export default function App() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [kpis, setKpis] = useState<KPIs>({
-    revenue: { shopify_us_sales: 0, shopify_eu_sales: 0, stripe_refunds: 0, net_revenue: 0, is_eu_syncing: false },
-    returns: {}
+    revenue: {
+      shopify_us_sales: 0,
+      shopify_eu_sales: 0,
+      stripe_refunds: 0,
+      net_revenue: 0,
+      is_eu_syncing: false,
+    },
+    returns: {},
   });
   const [quickstarts, setQuickstarts] = useState<QuickstartModels>({});
-  
-  const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
+
+  const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(
+    null,
+  );
   const [activeTab, setActiveTab] = useState<'cockpit' | 'pipeline'>('cockpit');
-  
+
   // Settings Overlay State
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
   const [connectCardUrl, setConnectCardUrl] = useState<string | null>(null);
   const [onboardingTarget, setOnboardingTarget] = useState<string | null>(null);
-  const [provisioningQuickstart, setProvisioningQuickstart] = useState<boolean>(false);
+  const [provisioningQuickstart, setProvisioningQuickstart] =
+    useState<boolean>(false);
   const [fivetranKey, setFivetranKey] = useState<string>('');
   const [fivetranSecret, setFivetranSecret] = useState<string>('');
   const [geminiKey, setGeminiKey] = useState<string>('');
@@ -100,7 +123,9 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState<string>('');
   const [chatLoading, setChatLoading] = useState<boolean>(false);
-  const [expandedTraceIndex, setExpandedTraceIndex] = useState<number | null>(null);
+  const [expandedTraceIndex, setExpandedTraceIndex] = useState<number | null>(
+    null,
+  );
 
   // Refs
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -149,8 +174,8 @@ export default function App() {
           simulate: simulate,
           fivetran_api_key: fivetranKey || null,
           fivetran_api_secret: fivetranSecret || null,
-          gemini_api_key: geminiKey || null
-        })
+          gemini_api_key: geminiKey || null,
+        }),
       });
       if (res.ok) {
         setSettingsOpen(false);
@@ -171,7 +196,7 @@ export default function App() {
       await fetch('/api/mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ simulate: simVal })
+        body: JSON.stringify({ simulate: simVal }),
       });
       fetchState();
     } catch (err) {
@@ -187,8 +212,8 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: `Sync connection ${connId}`,
-          history: []
-        })
+          history: [],
+        }),
       });
       if (res.ok) {
         fetchState();
@@ -205,7 +230,7 @@ export default function App() {
       const res = await fetch('/api/connect_card', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ connection_id: connId })
+        body: JSON.stringify({ connection_id: connId }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -229,13 +254,13 @@ export default function App() {
       const res = await fetch('/api/provision_quickstarts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ connection_id: onboardingTarget })
+        body: JSON.stringify({ connection_id: onboardingTarget }),
       });
       if (res.ok) {
         fetchState();
       }
     } catch (e) {
-      console.error("Failed to provision quickstarts", e);
+      console.error('Failed to provision quickstarts', e);
     } finally {
       setProvisioningQuickstart(false);
       setOnboardingTarget(null);
@@ -251,12 +276,12 @@ export default function App() {
     setChatInput('');
     setChatLoading(true);
 
-    const historyPayload = messages.map(m => ({
+    const historyPayload = messages.map((m) => ({
       role: m.role,
-      content: m.content
+      content: m.content,
     }));
 
-    setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
+    setMessages((prev) => [...prev, { role: 'user', content: userMsg }]);
 
     try {
       const res = await fetch('/api/chat', {
@@ -264,17 +289,20 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: userMsg,
-          history: historyPayload
-        })
+          history: historyPayload,
+        }),
       });
 
       if (res.ok) {
         const data = await res.json();
-        setMessages(prev => [...prev, {
-          role: 'assistant',
-          content: data.response,
-          trace: data.trace
-        }]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: data.response,
+            trace: data.trace,
+          },
+        ]);
         if (data.state) {
           setConnections(data.state.connections);
           setLogs(data.state.logs);
@@ -284,16 +312,22 @@ export default function App() {
         }
       } else {
         const errData = await res.json();
-        setMessages(prev => [...prev, {
-          role: 'assistant',
-          content: `⚠️ Error: ${errData.detail || 'Failed to complete request.'}`
-        }]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `⚠️ Error: ${errData.detail || 'Failed to complete request.'}`,
+          },
+        ]);
       }
     } catch (err) {
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `⚠️ Error: Could not connect to FastAPI server. Run uv run -m flonetic_server.main.`
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: `⚠️ Error: Could not connect to FastAPI server. Run uv run -m flonetic_server.main.`,
+        },
+      ]);
     } finally {
       setChatLoading(false);
     }
@@ -303,7 +337,9 @@ export default function App() {
     setChatInput(text);
   };
 
-  const selectedConnector = connections.find(c => c.id === selectedConnectorId);
+  const selectedConnector = connections.find(
+    (c) => c.id === selectedConnectorId,
+  );
 
   return (
     <div className="app-container">
@@ -322,14 +358,14 @@ export default function App() {
         {/* Global mode/status */}
         <div className="header-status">
           <div className="mode-toggle-group">
-            <button 
-              onClick={() => toggleMode(true)} 
+            <button
+              onClick={() => toggleMode(true)}
               className={`mode-btn ${simulate ? 'active' : ''}`}
             >
               Simulation Mode
             </button>
-            <button 
-              onClick={() => toggleMode(false)} 
+            <button
+              onClick={() => toggleMode(false)}
               className={`mode-btn ${!simulate ? 'active' : ''}`}
             >
               Live Fivetran
@@ -337,13 +373,23 @@ export default function App() {
           </div>
 
           <div className="connection-badges">
-            <span className={`status-badge ${simulate ? 'info' : hasCredentials ? 'success' : 'danger'}`}>
+            <span
+              className={`status-badge ${simulate ? 'info' : hasCredentials ? 'success' : 'danger'}`}
+            >
               <ShieldCheck className="badge-icon" />
-              {simulate ? 'Offline Simulator' : hasCredentials ? 'Live Fivetran Linked' : 'Fivetran Credentials Required'}
+              {simulate
+                ? 'Offline Simulator'
+                : hasCredentials
+                  ? 'Live Fivetran Linked'
+                  : 'Fivetran Credentials Required'}
             </span>
           </div>
 
-          <button onClick={() => setSettingsOpen(true)} className="icon-btn" title="Settings">
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="icon-btn"
+            title="Settings"
+          >
             <Settings className="btn-icon" />
           </button>
         </div>
@@ -351,19 +397,18 @@ export default function App() {
 
       {/* Main Container Grid */}
       <main className="main-content">
-        
         {/* Left Pane - Console Viewer */}
         <section className="visualizer-pane glass-panel">
           <div className="pane-header tabs-header">
             <div className="view-tabs">
-              <button 
-                onClick={() => setActiveTab('cockpit')} 
+              <button
+                onClick={() => setActiveTab('cockpit')}
                 className={`tab-btn ${activeTab === 'cockpit' ? 'active' : ''}`}
               >
                 <TrendingUp size={14} /> Business CFO Cockpit
               </button>
-              <button 
-                onClick={() => setActiveTab('pipeline')} 
+              <button
+                onClick={() => setActiveTab('pipeline')}
                 className={`tab-btn ${activeTab === 'pipeline' ? 'active' : ''}`}
               >
                 <Database size={14} /> Technical Data Pipeline
@@ -383,34 +428,57 @@ export default function App() {
               <div className="kpi-row">
                 <div className="kpi-card glass-panel highlight">
                   <span className="kpi-lbl">Consolidated Net Revenue</span>
-                  <span className="kpi-val">${kpis.revenue.net_revenue?.toLocaleString()}</span>
-                  <span className="kpi-desc">Shopify Store Sales minus Stripe Refunds</span>
+                  <span className="kpi-val">
+                    ${kpis.revenue.net_revenue?.toLocaleString()}
+                  </span>
+                  <span className="kpi-desc">
+                    Shopify Store Sales minus Stripe Refunds
+                  </span>
                 </div>
-                
+
                 <div className="kpi-card glass-panel">
                   <span className="kpi-lbl">Shopify US Gross</span>
-                  <span className="kpi-val text-success">${kpis.revenue.shopify_us_sales?.toLocaleString()}</span>
-                  <span className="kpi-desc">Status: <b>Active</b></span>
+                  <span className="kpi-val text-success">
+                    ${kpis.revenue.shopify_us_sales?.toLocaleString()}
+                  </span>
+                  <span className="kpi-desc">
+                    Status: <b>Active</b>
+                  </span>
                 </div>
 
                 <div className="kpi-card glass-panel">
                   <span className="kpi-lbl">Shopify EU Gross</span>
                   {kpis.revenue.is_eu_syncing ? (
-                    <span className="kpi-val text-success">${kpis.revenue.shopify_eu_sales?.toLocaleString()}</span>
+                    <span className="kpi-val text-success">
+                      ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
+                    </span>
                   ) : (
                     <span className="kpi-val text-danger">Stale ($0.00)</span>
                   )}
                   <span className="kpi-desc">
-                    Status: <b className={kpis.revenue.is_eu_syncing ? 'text-success' : 'text-danger'}>
-                      {kpis.revenue.is_eu_syncing ? 'Active' : 'Offline / Error'}
+                    Status:{' '}
+                    <b
+                      className={
+                        kpis.revenue.is_eu_syncing
+                          ? 'text-success'
+                          : 'text-danger'
+                      }
+                    >
+                      {kpis.revenue.is_eu_syncing
+                        ? 'Active'
+                        : 'Offline / Error'}
                     </b>
                   </span>
                 </div>
 
                 <div className="kpi-card glass-panel">
                   <span className="kpi-lbl">Stripe Refunds</span>
-                  <span className="kpi-val text-warning">-${kpis.revenue.stripe_refunds?.toLocaleString()}</span>
-                  <span className="kpi-desc">Status: <b>Active</b></span>
+                  <span className="kpi-val text-warning">
+                    -${kpis.revenue.stripe_refunds?.toLocaleString()}
+                  </span>
+                  <span className="kpi-desc">
+                    Status: <b>Active</b>
+                  </span>
                 </div>
               </div>
 
@@ -430,14 +498,29 @@ export default function App() {
                       const rate = (val.returned / val.sold) * 100;
                       const hasAlert = rate >= 15;
                       return (
-                        <div key={name} className={`return-row ${hasAlert ? 'alert-row' : ''}`}>
-                          <span className="prod-name"><b>{name}</b></span>
-                          <span>{val.returned} / {val.sold} units</span>
-                          <span className={hasAlert ? 'text-danger font-bold' : 'text-success'}>
+                        <div
+                          key={name}
+                          className={`return-row ${hasAlert ? 'alert-row' : ''}`}
+                        >
+                          <span className="prod-name">
+                            <b>{name}</b>
+                          </span>
+                          <span>
+                            {val.returned} / {val.sold} units
+                          </span>
+                          <span
+                            className={
+                              hasAlert
+                                ? 'text-danger font-bold'
+                                : 'text-success'
+                            }
+                          >
                             {rate.toFixed(1)}%
                           </span>
                           <span className="reason-text">
-                            {hasAlert && <AlertTriangle size={12} className="icon-alert" />}
+                            {hasAlert && (
+                              <AlertTriangle size={12} className="icon-alert" />
+                            )}
                             {val.reason}
                           </span>
                         </div>
@@ -453,22 +536,35 @@ export default function App() {
                     <div className="store-status-card glass-panel success">
                       <div className="store-card-info">
                         <h4>Shopify US Storefront</h4>
-                        <p className="sub">Synced schema. Config: shopify-us-store</p>
+                        <p className="sub">
+                          Synced schema. Config: shopify-us-store
+                        </p>
                       </div>
-                      <span className="status-indicator success">Connected</span>
+                      <span className="status-indicator success">
+                        Connected
+                      </span>
                     </div>
 
-                    <div className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}>
+                    <div
+                      className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
+                    >
                       <div className="store-card-info">
                         <h4>Shopify EU Storefront</h4>
                         <p className="sub">
-                          {kpis.revenue.is_eu_syncing ? 'Sync active.' : 'API Token expired or revoked. Net revenue is stale.'}
+                          {kpis.revenue.is_eu_syncing
+                            ? 'Sync active.'
+                            : 'API Token expired or revoked. Net revenue is stale.'}
                         </p>
                       </div>
                       {kpis.revenue.is_eu_syncing ? (
-                        <span className="status-indicator success">Connected</span>
+                        <span className="status-indicator success">
+                          Connected
+                        </span>
                       ) : (
-                        <button onClick={() => handleConnectCard('shopify_eu')} className="reconnect-btn button-pulse">
+                        <button
+                          onClick={() => handleConnectCard('shopify_eu')}
+                          className="reconnect-btn button-pulse"
+                        >
                           Reconnect
                         </button>
                       )}
@@ -477,9 +573,13 @@ export default function App() {
                     <div className="store-status-card glass-panel success">
                       <div className="store-card-info">
                         <h4>Stripe Payments Gateway</h4>
-                        <p className="sub">Sync active. Processing customer card refunds.</p>
+                        <p className="sub">
+                          Sync active. Processing customer card refunds.
+                        </p>
                       </div>
-                      <span className="status-indicator success">Connected</span>
+                      <span className="status-indicator success">
+                        Connected
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -488,7 +588,12 @@ export default function App() {
               {/* Simple business instructions */}
               <div className="cockpit-info-banner glass-panel">
                 <Sparkles size={16} className="text-primary" />
-                <p><b>Virtual CFO Note:</b> Shopify EU is currently disconnected, leaving your net sales calculations incomplete. Ask the AI Co-pilot: <i>"Fix the Shopify EU credentials"</i> to re-authorize the sync and update the business cockpit charts.</p>
+                <p>
+                  <b>Virtual CFO Note:</b> Shopify EU is currently disconnected,
+                  leaving your net sales calculations incomplete. Ask the AI
+                  Co-pilot: <i>"Fix the Shopify EU credentials"</i> to
+                  re-authorize the sync and update the business cockpit charts.
+                </p>
               </div>
             </div>
           ) : (
@@ -502,32 +607,44 @@ export default function App() {
                 <div className="pipeline-col sources-col">
                   <h3>Data Sources</h3>
                   <div className="connector-list">
-                    {connections.map(c => {
+                    {connections.map((c) => {
                       const isSelected = selectedConnectorId === c.id;
                       const isSyncing = c.status.sync_state === 'SYNCING';
-                      const hasFailed = c.status.setup_state === 'FAILED' || c.status.update_state === 'FAILED';
+                      const hasFailed =
+                        c.status.setup_state === 'FAILED' ||
+                        c.status.update_state === 'FAILED';
                       const hasWarning = c.status.update_state === 'WARNING';
-                      
+
                       let statusClass = 'success';
                       if (isSyncing) statusClass = 'info';
                       else if (hasFailed) statusClass = 'danger';
                       else if (hasWarning) statusClass = 'warning';
 
                       return (
-                        <div 
-                          key={c.id} 
+                        <div
+                          key={c.id}
                           onClick={() => setSelectedConnectorId(c.id)}
                           className={`connector-card glass-panel ${isSelected ? 'active' : ''}`}
                         >
                           <div className="card-top">
                             <span className="connector-name">{c.id}</span>
                             <span className={`status-indicator ${statusClass}`}>
-                              {c.status.sync_state === 'SYNCING' ? 'Syncing' : hasFailed ? 'Failed' : hasWarning ? 'Warn' : 'Active'}
+                              {c.status.sync_state === 'SYNCING'
+                                ? 'Syncing'
+                                : hasFailed
+                                  ? 'Failed'
+                                  : hasWarning
+                                    ? 'Warn'
+                                    : 'Active'}
                             </span>
                           </div>
                           <div className="card-details">
-                            <span>Service: <b>{c.service}</b></span>
-                            <span>Schema: <code>{c.schema}</code></span>
+                            <span>
+                              Service: <b>{c.service}</b>
+                            </span>
+                            <span>
+                              Schema: <code>{c.schema}</code>
+                            </span>
                           </div>
                         </div>
                       );
@@ -538,7 +655,9 @@ export default function App() {
                 {/* Column 2: Connectors flow lines */}
                 <div className="pipeline-col-spacer">
                   <div className="flow-connector">
-                    <div className={`flow-line ${connections.some(c => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}></div>
+                    <div
+                      className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
+                    ></div>
                   </div>
                 </div>
 
@@ -556,7 +675,9 @@ export default function App() {
                 {/* Column 4: Warehouse flow lines */}
                 <div className="pipeline-col-spacer">
                   <div className="flow-connector">
-                    <div className={`flow-line ${connections.some(c => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}></div>
+                    <div
+                      className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
+                    ></div>
                   </div>
                 </div>
 
@@ -589,8 +710,15 @@ export default function App() {
                       <div key={connId} className="quickstart-card glass-panel">
                         <div className="card-top">
                           <span>📦 {connId} package</span>
-                          <span className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}>
-                            {status === 'PROVISIONED' ? 'Deployed' : provisioningQuickstart && onboardingTarget === connId ? 'Deploying...' : 'Pending'}
+                          <span
+                            className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}
+                          >
+                            {status === 'PROVISIONED'
+                              ? 'Deployed'
+                              : provisioningQuickstart &&
+                                  onboardingTarget === connId
+                                ? 'Deploying...'
+                                : 'Pending'}
                           </span>
                         </div>
                       </div>
@@ -604,13 +732,19 @@ export default function App() {
                 <div className="detail-pane glass-panel">
                   <div className="detail-header">
                     <div>
-                      <h3>Connector details: <code>{selectedConnector.id}</code></h3>
-                      <p className="sub">Fivetran Schema Name: {selectedConnector.schema}</p>
+                      <h3>
+                        Connector details: <code>{selectedConnector.id}</code>
+                      </h3>
+                      <p className="sub">
+                        Fivetran Schema Name: {selectedConnector.schema}
+                      </p>
                     </div>
                     <div className="detail-actions">
-                      <button 
-                        onClick={() => triggerSync(selectedConnector.id)} 
-                        disabled={selectedConnector.status.sync_state === 'SYNCING'}
+                      <button
+                        onClick={() => triggerSync(selectedConnector.id)}
+                        disabled={
+                          selectedConnector.status.sync_state === 'SYNCING'
+                        }
                         className="primary-btn"
                       >
                         <Play size={12} /> Sync Now
@@ -624,17 +758,35 @@ export default function App() {
                         <span className="lbl">Status Settings</span>
                         <div className="kv-list">
                           <div className="kv-row">
-                            <span>Sync Frequency:</span> <b>{selectedConnector.sync_frequency} minutes</b>
+                            <span>Sync Frequency:</span>{' '}
+                            <b>{selectedConnector.sync_frequency} minutes</b>
                           </div>
                           <div className="kv-row">
-                            <span>Setup Health:</span> 
-                            <span className={selectedConnector.status.setup_state === 'FAILED' ? 'text-danger' : 'text-success'}>
+                            <span>Setup Health:</span>
+                            <span
+                              className={
+                                selectedConnector.status.setup_state ===
+                                'FAILED'
+                                  ? 'text-danger'
+                                  : 'text-success'
+                              }
+                            >
                               <b>{selectedConnector.status.setup_state}</b>
                             </span>
                           </div>
                           <div className="kv-row">
-                            <span>Last Sync Status:</span> 
-                            <span className={selectedConnector.status.update_state === 'SUCCESS' ? 'text-success' : selectedConnector.status.update_state === 'WARNING' ? 'text-warning' : 'text-danger'}>
+                            <span>Last Sync Status:</span>
+                            <span
+                              className={
+                                selectedConnector.status.update_state ===
+                                'SUCCESS'
+                                  ? 'text-success'
+                                  : selectedConnector.status.update_state ===
+                                      'WARNING'
+                                    ? 'text-warning'
+                                    : 'text-danger'
+                              }
+                            >
                               <b>{selectedConnector.status.update_state}</b>
                             </span>
                           </div>
@@ -644,45 +796,66 @@ export default function App() {
                       <div>
                         <span className="lbl">Configuration parameters</span>
                         <div className="kv-list">
-                          {Object.entries(selectedConnector.config).map(([k, v]) => (
-                            <div className="kv-row" key={k}>
-                              <span>{k}:</span> <code>{String(v)}</code>
-                            </div>
-                          ))}
+                          {Object.entries(selectedConnector.config).map(
+                            ([k, v]) => (
+                              <div className="kv-row" key={k}>
+                                <span>{k}:</span> <code>{String(v)}</code>
+                              </div>
+                            ),
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Setup test list if failed */}
-                    {selectedConnector.status.setup_tests && selectedConnector.status.setup_tests.length > 0 && (
-                      <div className="tests-section">
-                        <span className="lbl">Fivetran Connection Setup Tests</span>
-                        <div className="test-list">
-                          {selectedConnector.status.setup_tests.map((t, idx) => (
-                            <div key={idx} className="test-row glass-panel">
-                              {t.status === 'SUCCESS' ? (
-                                <CheckCircle2 size={16} className="text-success" />
-                              ) : (
-                                <XCircle size={16} className="text-danger" />
-                              )}
-                              <div className="test-info">
-                                <span><b>{t.name}</b></span>
-                                <span className="sub">{t.message}</span>
-                              </div>
-                            </div>
-                          ))}
+                    {selectedConnector.status.setup_tests &&
+                      selectedConnector.status.setup_tests.length > 0 && (
+                        <div className="tests-section">
+                          <span className="lbl">
+                            Fivetran Connection Setup Tests
+                          </span>
+                          <div className="test-list">
+                            {selectedConnector.status.setup_tests.map(
+                              (t, idx) => (
+                                <div key={idx} className="test-row glass-panel">
+                                  {t.status === 'SUCCESS' ? (
+                                    <CheckCircle2
+                                      size={16}
+                                      className="text-success"
+                                    />
+                                  ) : (
+                                    <XCircle
+                                      size={16}
+                                      className="text-danger"
+                                    />
+                                  )}
+                                  <div className="test-info">
+                                    <span>
+                                      <b>{t.name}</b>
+                                    </span>
+                                    <span className="sub">{t.message}</span>
+                                  </div>
+                                </div>
+                              ),
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
                     {/* Schema Drift details (Shopify US column drift) */}
                     {selectedConnector.id === 'shopify_us' && (
                       <div className="drift-section">
-                        <span className="lbl">Shopify US Schema Config & Drift Warning</span>
+                        <span className="lbl">
+                          Shopify US Schema Config & Drift Warning
+                        </span>
                         <div className="schema-view glass-panel">
                           <div className="schema-table-header">
-                            <span>Table: <b>customers</b></span>
-                            <span className="badge warning">3 columns unmapped</span>
+                            <span>
+                              Table: <b>customers</b>
+                            </span>
+                            <span className="badge warning">
+                              3 columns unmapped
+                            </span>
                           </div>
                           <div className="schema-columns-list">
                             <div className="col-row header">
@@ -690,7 +863,7 @@ export default function App() {
                               <span>Sync Status</span>
                               <span>Source Description</span>
                             </div>
-                            
+
                             <div className="col-row">
                               <span>id</span>
                               <span className="text-success">Active Sync</span>
@@ -701,26 +874,42 @@ export default function App() {
                               <span className="text-success">Active Sync</span>
                               <span className="sub">Contact email</span>
                             </div>
-                            
+
                             {/* Disabled columns representing drift */}
                             <div className="col-row warning">
                               <span>phone_number</span>
-                              <span className="text-warning">Disabled (Drift)</span>
-                              <span className="sub">New column detected in source Shopify API</span>
+                              <span className="text-warning">
+                                Disabled (Drift)
+                              </span>
+                              <span className="sub">
+                                New column detected in source Shopify API
+                              </span>
                             </div>
                             <div className="col-row warning">
                               <span>loyalty_tier</span>
-                              <span className="text-warning">Disabled (Drift)</span>
-                              <span className="sub">New column: Customer loyalty tier level</span>
+                              <span className="text-warning">
+                                Disabled (Drift)
+                              </span>
+                              <span className="sub">
+                                New column: Customer loyalty tier level
+                              </span>
                             </div>
                             <div className="col-row warning">
                               <span>sizing_feedback</span>
-                              <span className="text-warning">Disabled (Drift)</span>
-                              <span className="sub">New column: Customer sizing feedback details</span>
+                              <span className="text-warning">
+                                Disabled (Drift)
+                              </span>
+                              <span className="sub">
+                                New column: Customer sizing feedback details
+                              </span>
                             </div>
                           </div>
                           <div className="schema-footer">
-                            <p className="sub text-warning">💡 Command the agent: <i>"Enable the new Shopify US schema columns"</i> to add these columns to the sync configuration.</p>
+                            <p className="sub text-warning">
+                              💡 Command the agent:{' '}
+                              <i>"Enable the new Shopify US schema columns"</i>{' '}
+                              to add these columns to the sync configuration.
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -730,7 +919,11 @@ export default function App() {
               ) : (
                 <div className="detail-pane empty glass-panel">
                   <HelpCircle size={32} className="text-muted" />
-                  <p>Select a connector from the pipeline map to inspect raw connection details, schema drift configs, and setup log runs.</p>
+                  <p>
+                    Select a connector from the pipeline map to inspect raw
+                    connection details, schema drift configs, and setup log
+                    runs.
+                  </p>
                 </div>
               )}
 
@@ -742,7 +935,11 @@ export default function App() {
                 <div className="logs-list">
                   {logs.map((l, idx) => (
                     <div key={idx} className="log-row">
-                      <span className="log-time">{l.timestamp ? new Date(l.timestamp).toLocaleTimeString() : 'Recent'}</span>
+                      <span className="log-time">
+                        {l.timestamp
+                          ? new Date(l.timestamp).toLocaleTimeString()
+                          : 'Recent'}
+                      </span>
                       <span className="log-conn">[{l.connector_id}]</span>
                       <span className="log-msg">{l.message}</span>
                     </div>
@@ -764,21 +961,46 @@ export default function App() {
             {messages.length === 0 ? (
               <div className="chat-empty">
                 <Sparkles className="chat-welcome-icon" />
-                 <h3>Chat with Flonetic</h3>
-                <p>Interact with your data pipelines and get revenue and product return analytics using natural language.</p>
-                
+                <h3>Chat with Flonetic</h3>
+                <p>
+                  Interact with your data pipelines and get revenue and product
+                  return analytics using natural language.
+                </p>
+
                 <span className="suggestion-title">Suggested Prompts:</span>
                 <div className="suggestions-list">
-                  <button onClick={() => sendSuggestion('Check net revenue across all storefronts')} className="suggestion-chip">
+                  <button
+                    onClick={() =>
+                      sendSuggestion('Check net revenue across all storefronts')
+                    }
+                    className="suggestion-chip"
+                  >
                     Check net revenue
                   </button>
-                  <button onClick={() => sendSuggestion('Which products are losing us money due to returns?')} className="suggestion-chip">
+                  <button
+                    onClick={() =>
+                      sendSuggestion(
+                        'Which products are losing us money due to returns?',
+                      )
+                    }
+                    className="suggestion-chip"
+                  >
                     Audit return rate cadence
                   </button>
-                  <button onClick={() => sendSuggestion('Fix the Shopify EU pipeline credentials')} className="suggestion-chip">
+                  <button
+                    onClick={() =>
+                      sendSuggestion('Fix the Shopify EU pipeline credentials')
+                    }
+                    className="suggestion-chip"
+                  >
                     Fix Shopify EU credentials
                   </button>
-                  <button onClick={() => sendSuggestion('Enable the new Shopify US schema columns')} className="suggestion-chip">
+                  <button
+                    onClick={() =>
+                      sendSuggestion('Enable the new Shopify US schema columns')
+                    }
+                    className="suggestion-chip"
+                  >
                     Enable Shopify US columns
                   </button>
                 </div>
@@ -787,59 +1009,83 @@ export default function App() {
               <div className="messages-list">
                 {messages.map((m, idx) => (
                   <div key={idx} className={`chat-row ${m.role}`}>
-                    <div className={`chat-bubble ${m.role}`}>
-                      {m.content}
-                    </div>
+                    <div className={`chat-bubble ${m.role}`}>{m.content}</div>
 
                     {/* Thought trace JSON-RPC visualization */}
-                    {m.role === 'assistant' && m.trace && m.trace.length > 0 && (
-                      <div className="trace-section glass-panel">
-                        <button 
-                          onClick={() => setExpandedTraceIndex(expandedTraceIndex === idx ? null : idx)}
-                          className="trace-header-btn"
-                        >
-                          <Terminal size={12} />
-                          <span>AI thought trace ({m.trace.length} tool calls)</span>
-                          {expandedTraceIndex === idx ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                        </button>
+                    {m.role === 'assistant' &&
+                      m.trace &&
+                      m.trace.length > 0 && (
+                        <div className="trace-section glass-panel">
+                          <button
+                            onClick={() =>
+                              setExpandedTraceIndex(
+                                expandedTraceIndex === idx ? null : idx,
+                              )
+                            }
+                            className="trace-header-btn"
+                          >
+                            <Terminal size={12} />
+                            <span>
+                              AI thought trace ({m.trace.length} tool calls)
+                            </span>
+                            {expandedTraceIndex === idx ? (
+                              <ChevronUp size={12} />
+                            ) : (
+                              <ChevronDown size={12} />
+                            )}
+                          </button>
 
-                        {expandedTraceIndex === idx && (
-                          <div className="trace-details">
-                            {m.trace.map((t, tIdx) => (
-                              <div key={tIdx} className="trace-call-row">
-                                <div className="trace-call-header">
-                                  <span className="trace-tool-name">mcp::fivetran::{t.tool}()</span>
-                                  <span className={`trace-status ${t.status}`}>
-                                    {t.status}
-                                  </span>
+                          {expandedTraceIndex === idx && (
+                            <div className="trace-details">
+                              {m.trace.map((t, tIdx) => (
+                                <div key={tIdx} className="trace-call-row">
+                                  <div className="trace-call-header">
+                                    <span className="trace-tool-name">
+                                      mcp::fivetran::{t.tool}()
+                                    </span>
+                                    <span
+                                      className={`trace-status ${t.status}`}
+                                    >
+                                      {t.status}
+                                    </span>
+                                  </div>
+                                  <div className="trace-call-body">
+                                    <p className="trace-sub">Arguments:</p>
+                                    <pre>
+                                      {JSON.stringify(t.arguments, null, 2)}
+                                    </pre>
+                                    {t.status === 'success' && t.result && (
+                                      <>
+                                        <p className="trace-sub">
+                                          Result Data:
+                                        </p>
+                                        <pre className="result-data">
+                                          {JSON.stringify(t.result, null, 2)}
+                                        </pre>
+                                      </>
+                                    )}
+                                    {t.status === 'error' && (
+                                      <p className="trace-err">
+                                        Error: {t.error}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="trace-call-body">
-                                  <p className="trace-sub">Arguments:</p>
-                                  <pre>{JSON.stringify(t.arguments, null, 2)}</pre>
-                                  {t.status === 'success' && t.result && (
-                                    <>
-                                      <p className="trace-sub">Result Data:</p>
-                                      <pre className="result-data">{JSON.stringify(t.result, null, 2)}</pre>
-                                    </>
-                                  )}
-                                  {t.status === 'error' && (
-                                    <p className="trace-err">Error: {t.error}</p>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                   </div>
                 ))}
-                
+
                 {chatLoading && (
                   <div className="chat-row assistant">
                     <div className="chat-bubble model loading">
                       <div className="loading-dots">
-                        <span></span><span></span><span></span>
+                        <span></span>
+                        <span></span>
+                        <span></span>
                       </div>
                     </div>
                   </div>
@@ -851,15 +1097,19 @@ export default function App() {
 
           {/* Chat input */}
           <form onSubmit={handleChatSubmit} className="chat-input-form">
-            <input 
-              type="text" 
+            <input
+              type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Ask about revenue, product return rates, or connection config..."
               className="chat-input glass-panel"
               disabled={chatLoading}
             />
-            <button type="submit" disabled={chatLoading || !chatInput.trim()} className="primary-btn submit-btn">
+            <button
+              type="submit"
+              disabled={chatLoading || !chatInput.trim()}
+              className="primary-btn submit-btn"
+            >
               <Send size={16} />
             </button>
           </form>
@@ -872,14 +1122,19 @@ export default function App() {
           <div className="modal-content glass-panel">
             <div className="modal-header">
               <h2>Settings & Credentials</h2>
-              <button onClick={() => setSettingsOpen(false)} className="icon-btn-text">Close</button>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="icon-btn-text"
+              >
+                Close
+              </button>
             </div>
 
             <form onSubmit={saveSettings} className="settings-form">
               <div className="form-group">
                 <label>Gemini API Key</label>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   value={geminiKey}
                   onChange={(e) => setGeminiKey(e.target.value)}
                   placeholder="API Key (environment variable overrides)"
@@ -889,8 +1144,8 @@ export default function App() {
 
               <div className="form-group">
                 <label>Fivetran API Key</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={fivetranKey}
                   onChange={(e) => setFivetranKey(e.target.value)}
                   placeholder="Fivetran API User Key"
@@ -900,8 +1155,8 @@ export default function App() {
 
               <div className="form-group">
                 <label>Fivetran API Secret</label>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   value={fivetranSecret}
                   onChange={(e) => setFivetranSecret(e.target.value)}
                   placeholder="Fivetran API User Secret"
@@ -910,7 +1165,11 @@ export default function App() {
               </div>
 
               <div className="form-actions">
-                <button type="button" onClick={() => setSettingsOpen(false)} className="sec-btn">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="sec-btn"
+                >
                   Cancel
                 </button>
                 <button type="submit" className="primary-btn button-pulse">
@@ -929,19 +1188,37 @@ export default function App() {
             <div className="modal-header">
               <h2>Secure Connection via Fivetran</h2>
             </div>
-            
+
             <div className="connect-card-body">
-              <p>Please authorize Flonetic to access your {onboardingTarget} data. We do not store your credentials.</p>
-              
+              <p>
+                Please authorize Flonetic to access your {onboardingTarget}{' '}
+                data. We do not store your credentials.
+              </p>
+
               <div className="iframe-mock">
                 <div className="iframe-header">
                   <ShieldCheck size={16} className="text-success" />
-                  <span>https://fivetran.com/connect-card</span>
+                  <span>
+                    {connectCardUrl || 'https://fivetran.com/connect-card'}
+                  </span>
                 </div>
                 <div className="iframe-content">
                   <Database size={48} className="hub-glow-icon mb-4" />
                   <h3>Authorize {onboardingTarget}</h3>
-                  <button onClick={finishOnboarding} className="primary-btn button-pulse mt-4">
+                  {connectCardUrl && (
+                    <a
+                      href={connectCardUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="connect-card-link"
+                    >
+                      Open secure card
+                    </a>
+                  )}
+                  <button
+                    onClick={finishOnboarding}
+                    className="primary-btn button-pulse mt-4"
+                  >
                     Simulate: Grant Access
                   </button>
                 </div>

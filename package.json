@@ -2,6 +2,7 @@
   "name": "flonetic",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.5.0",
   "scripts": {
     "check": "nx run-many -t check",
     "format": "prettier --write .",
@@ -12,11 +13,5 @@
   "devDependencies": {
     "nx": "^21.0.0",
     "prettier": "^3.5.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "nx"
-    ]
   }
 }

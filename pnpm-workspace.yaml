@@ -1,6 +1,11 @@
 packages:
   - 'js/packages/apps/*'
   - 'js/packages/libs/*'
+
 allowBuilds:
-  esbuild: set this to true or false
-  nx: set this to true or false
+  esbuild: true
+  nx: true
+
+onlyBuiltDependencies:
+  - esbuild
+  - nx
