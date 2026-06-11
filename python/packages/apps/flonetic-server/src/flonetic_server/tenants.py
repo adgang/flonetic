@@ -18,6 +18,7 @@ def create_tenant_runtime(
     owner_email: str,
     stores: List[Dict[str, str]],
     simulate: Optional[bool] = None,
+    fivetran_group_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     has_live_credentials = bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -47,6 +48,7 @@ def create_tenant_runtime(
         "simulate": not has_live_credentials if simulate is None else simulate,
         "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
         "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
+        "fivetran_group_id": fivetran_group_id,
         "gemini_api_key": os.getenv("GEMINI_API_KEY", ""),
         "simulator": FivetranSimulator(tenant_id=tenant_id, tenant_name=name),
     }
@@ -125,6 +127,7 @@ def tenant_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
         "created_at": runtime.get("created_at"),
         "simulate": runtime["simulate"],
         "has_credentials": bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"]),
+        "fivetran_group_id": runtime.get("fivetran_group_id"),
     }
 
 

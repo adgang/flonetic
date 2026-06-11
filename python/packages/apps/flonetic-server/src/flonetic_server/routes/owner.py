@@ -2,6 +2,8 @@ from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
 
+from flonetic_server.fivetran_groups import ensure_tenant_group
+from flonetic_server.mcp_client import FivetranMCPError
 from flonetic_server.schemas import SignupPayload
 from flonetic_server.tenants import (
     create_tenant_runtime,
@@ -113,6 +115,27 @@ async def signup_owner(payload: SignupPayload):
             },
         ],
     )
+    if not runtime["simulate"]:
+        try:
+            await ensure_tenant_group(runtime)
+        except FivetranMCPError as e:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "code": "fivetran_group_creation_failed",
+                    "message": str(e),
+                    "tenant_id": tenant_id,
+                },
+            ) from e
+        except Exception as e:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "code": "fivetran_group_creation_failed",
+                    "message": f"Could not create Fivetran group for tenant '{tenant_id}': {e}",
+                    "tenant_id": tenant_id,
+                },
+            ) from e
     tenants[tenant_id] = runtime
 
     return _build_owner_session(runtime, created=True)

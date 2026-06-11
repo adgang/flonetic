@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Header, HTTPException
 
+from flonetic_server.fivetran_groups import ensure_tenant_group
 from flonetic_server.mcp_client import call_live_mcp_tool
 from flonetic_server.schemas import ActionPayload
 from flonetic_server.tenants import find_store_by_connection_id, resolve_tenant
@@ -86,21 +87,6 @@ def _build_connect_card_request_body() -> dict:
     return {"connect_card_config": {"redirect_uri": f"{public_base_url}/owner"}}
 
 
-def _extract_group_id(groups: list) -> str:
-    for group in groups:
-        group_id = (group.get("id") or "").strip()
-        if group_id:
-            logger.info(f"Using existing Fivetran group: {group_id}")
-            return group_id
-    raise HTTPException(
-        status_code=424,
-        detail=(
-            "No usable Fivetran destination group was returned. "
-            "Create or finish setting up a destination in Fivetran, then retry."
-        ),
-    )
-
-
 def _build_quickstart_request_body(package_id: str, connection_id: str) -> dict:
     return {
         "type": "QUICKSTART",
@@ -146,23 +132,17 @@ async def generate_connect_card(
 
     if not conn_exists:
         try:
-            logger.info("Fetching Fivetran destination groups...")
-            groups_res = await call_live_mcp_tool(
-                runtime,
-                "list_groups",
-                {"schema_file": "open-api-definitions/groups/list_all_groups.json"},
-            )
-            groups = groups_res.get("data", {}).get("items", [])
-            group_id = _extract_group_id(groups)
+            logger.info("Ensuring tenant Fivetran group before creating connection...")
+            group_id = await ensure_tenant_group(runtime)
         except Exception as e:
-            logger.error(f"Error fetching groups: {e}")
+            logger.error(f"Error ensuring tenant group: {e}")
             if isinstance(e, HTTPException):
                 raise e
             raise HTTPException(
                 status_code=502,
                 detail=(
-                    "Could not list Fivetran destination groups. "
-                    "Confirm the API credentials can access a configured destination, then retry."
+                    "Could not create or resolve the tenant Fivetran group. "
+                    "Confirm the API credentials can create groups, then retry."
                 ),
             )
 
