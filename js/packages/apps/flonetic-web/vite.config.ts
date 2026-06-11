@@ -23,9 +23,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      host: '0.0.0.0',
       port: Number(env.FLONETIC_WEB_PORT || 5173),
       https,
-      allowedHosts: ['flonetic.app', 'flonetic.local'],
+      allowedHosts: ['localhost', '127.0.0.1', 'flonetic.app', 'flonetic.local'],
       proxy: {
         '/api': {
           target: env.FLONETIC_API_PROXY_TARGET || 'http://127.0.0.1:8011',

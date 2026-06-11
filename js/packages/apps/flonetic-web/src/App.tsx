@@ -18,6 +18,7 @@ import {
   LogIn,
   Store,
   UserCircle,
+  UserPlus,
 } from 'lucide-react';
 import './App.css';
 
@@ -227,7 +228,18 @@ export default function App() {
         body: JSON.stringify(signupForm),
       });
       if (!res.ok) {
-        alert('Failed to create workspace');
+        let reason = 'Failed to create workspace';
+        try {
+          const payload = await res.json();
+          reason = payload.detail
+            ? typeof payload.detail === 'string'
+              ? payload.detail
+              : JSON.stringify(payload.detail)
+            : reason;
+        } catch (_error) {
+          reason = `Failed to create workspace (${res.status} ${res.statusText})`;
+        }
+        alert(reason);
         return;
       }
       const data = await res.json();
@@ -249,6 +261,14 @@ export default function App() {
     setOwnerSession(null);
     setOwnedStores([]);
     setMessages([]);
+    setSelectedConnectorId(null);
+  };
+
+  const handleCreateWorkspace = () => {
+    setOwnerSession(null);
+    setOwnedStores([]);
+    setMessages([]);
+    setSignupLoading(false);
     setSelectedConnectorId(null);
   };
 
@@ -577,6 +597,16 @@ export default function App() {
           >
             <Settings className="btn-icon" />
           </button>
+          {ownerSession && (
+            <button
+              onClick={handleCreateWorkspace}
+              className="icon-btn-text"
+              title="Create new workspace"
+            >
+              <UserPlus size={14} />
+              Create new workspace
+            </button>
+          )}
           {ownerSession && (
             <button
               onClick={handleOwnerLogout}
