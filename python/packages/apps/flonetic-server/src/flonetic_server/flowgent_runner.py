@@ -136,6 +136,27 @@ def _trace_from_events(events: list[Any]) -> list[dict[str, Any]]:
     return ordered_trace
 
 
+def _tenant_context_message(runtime: dict[str, Any], message: str) -> str:
+    stores = [
+        {
+            "name": store.get("name"),
+            "shop_domain": store.get("shop_domain"),
+            "connection_id": store.get("connection_id"),
+        }
+        for store in runtime.get("stores", [])
+    ]
+    return (
+        "Tenant context for this turn:\n"
+        f"- tenant_id: {runtime['id']}\n"
+        f"- tenant_name: {runtime['name']}\n"
+        f"- mode: {'simulation' if runtime['simulate'] else 'live'}\n"
+        f"- stores: {stores}\n\n"
+        "You must answer only for this tenant. If asked about store identity, "
+        "use get_storefront_sources before answering.\n\n"
+        f"User message: {message}"
+    )
+
+
 async def run_flowgent(
     *,
     message: str,
@@ -159,7 +180,7 @@ async def run_flowgent(
 
     new_message = types.Content(
         role="user",
-        parts=[types.Part.from_text(text=message)],
+        parts=[types.Part.from_text(text=_tenant_context_message(runtime, message))],
     )
 
     events = [

@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import json
 import os
+import sys
+import uuid
 from typing import Sequence
 
 from dotenv import find_dotenv, load_dotenv
@@ -19,6 +21,7 @@ def load_environment() -> None:
 load_environment()
 
 from flonetic_server.flowgent_runner import run_flowgent
+from flonetic_server.tenants import resolve_tenant
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -29,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("prompt", nargs="*", help="Prompt to send to Flowgent.")
     parser.add_argument(
         "--tenant",
-        default=None,
+        required=True,
         help="Tenant/workspace id to inject into ADK session state.",
     )
     parser.add_argument(
@@ -62,12 +65,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def run_cli(argv: Sequence[str] | None = None) -> int:
+    if argv is None:
+        argv = [arg for arg in sys.argv[1:] if arg != "--"]
     args = build_parser().parse_args(argv)
-    session_id = args.session
+    runtime = resolve_tenant(args.tenant)
+    session_id = args.session or f"cli-{runtime['id']}-{uuid.uuid4()}"
 
     if args.interactive or not args.prompt:
         print("Flowgent interactive chat")
-        print(f"Tenant: {args.tenant or 'default'}")
+        print(f"Tenant: {runtime['id']} ({runtime['name']})")
+        print(f"Session: {session_id}")
+        if runtime.get("stores"):
+            print("Stores:")
+            for store in runtime["stores"]:
+                print(f"- {store['name']} <{store['shop_domain']}> [{store['connection_id']}]")
         print(f"User: {args.user}")
         print("Type /exit to quit.\n")
         while True:
@@ -82,7 +93,7 @@ async def run_cli(argv: Sequence[str] | None = None) -> int:
                 continue
             result = await run_flowgent(
                 message=message,
-                tenant_id=args.tenant,
+                tenant_id=runtime["id"],
                 session_id=session_id,
                 user_id=args.user,
             )
@@ -101,7 +112,7 @@ async def run_cli(argv: Sequence[str] | None = None) -> int:
 
     result = await run_flowgent(
         message=" ".join(args.prompt),
-        tenant_id=args.tenant,
+        tenant_id=runtime["id"],
         session_id=session_id,
         user_id=args.user,
     )

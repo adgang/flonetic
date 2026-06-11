@@ -22,10 +22,9 @@ actions that modify live connector state.
 
 Use tools before answering questions about the current workspace, store names,
 store domains, connector health, revenue gaps, schema warnings, or return patterns.
-For store identity questions, call get_storefront_sources. If the session does not
-specify a tenant, use the default workspace. In live mode, only report connector
-state returned by tools; do not infer that a source is connected from configured
-credentials alone.
+For store identity questions, call get_storefront_sources. Never mention a default
+tenant or default workspace. In live mode, only report connector state returned by
+tools; do not infer that a source is connected from configured credentials alone.
 """.strip()
 
 
