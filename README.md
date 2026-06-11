@@ -34,10 +34,16 @@ Run the Python API server:
 
 ```bash
 # In the flogent/ directory:
-uv run -m flonetic_server.main
+FLONETIC_PORT=8001 uv run --package flonetic-server python -m flonetic_server.main
 ```
 
-The server will start on `http://127.0.0.1:8001`.
+The server will start on `http://<FLONETIC_HOST>:<FLONETIC_PORT>` (defaults to `http://127.0.0.1:8001`).
+
+If the port is already in use, stop the conflicting process or restart with a new port:
+
+```bash
+FLONETIC_HOST=127.0.0.1 FLONETIC_PORT=8002 uv run --package flonetic-server python -m flonetic_server.main
+```
 
 ### 3. Run the React Frontend
 
@@ -48,7 +54,7 @@ Start the Vite development server:
 pnpm --filter flonetic-web dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173` in your browser (or set `FLONETIC_WEB_PORT` explicitly to another value before starting Vite).
 
 ---
 
