@@ -2,6 +2,11 @@ import asyncio
 import os
 
 import pytest
+from dotenv import find_dotenv, load_dotenv
+
+
+load_dotenv(find_dotenv(".env", usecwd=True), override=False)
+load_dotenv(find_dotenv(".env.development", usecwd=True), override=False)
 
 
 pytestmark = pytest.mark.skipif(
