@@ -159,6 +159,7 @@ export default function App() {
   const [connectCardUrl, setConnectCardUrl] = useState<string | null>(null);
   const [onboardingTarget, setOnboardingTarget] = useState<string | null>(null);
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
+  const [onboardingLoading, setOnboardingLoading] = useState<boolean>(false);
   const [provisioningQuickstart, setProvisioningQuickstart] =
     useState<boolean>(false);
   const [fivetranKey, setFivetranKey] = useState<string>('');
@@ -343,6 +344,7 @@ export default function App() {
     setConnectCardUrl(null);
     setOnboardingTarget(null);
     setOnboardingError(null);
+    setOnboardingLoading(false);
     if (ownerSession) {
       fetchOwnerProfile()
         .then((owner) => {
@@ -421,9 +423,12 @@ export default function App() {
   const handleConnectCard = async (connId: string) => {
     setOnboardingTarget(connId);
     setOnboardingError(null);
+    setConnectCardUrl(null);
+    setOnboardingLoading(true);
+    setOnboardingOpen(true);
     const connectCardErrorMessage = (detail: unknown) => {
       if (typeof detail === 'string') {
-        return detail;
+        return detail.split('\n')[0];
       }
       if (
         detail &&
@@ -431,7 +436,7 @@ export default function App() {
         'message' in detail &&
         typeof detail.message === 'string'
       ) {
-        return detail.message;
+        return detail.message.split('\n')[0];
       }
       return 'Fivetran could not create a Shopify authorization card.';
     };
@@ -444,18 +449,17 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setConnectCardUrl(data.data.uri);
-        setOnboardingOpen(true);
       } else {
         const data = await res.json();
         setOnboardingError(connectCardErrorMessage(data.detail));
-        setOnboardingOpen(true);
       }
     } catch (e) {
       console.error(e);
       setOnboardingError(
         'Could not reach the Flonetic backend. Ensure the API server is running with `uv run -m flonetic_server.main`.',
       );
-      setOnboardingOpen(true);
+    } finally {
+      setOnboardingLoading(false);
     }
   };
 
@@ -629,6 +633,17 @@ export default function App() {
       actionLabel: 'Open setup',
       actionClass: 'primary-btn store-action',
     };
+  };
+
+  const onboardingSourceLabel = onboardingTarget
+    ? connectorDisplayName(onboardingTarget)
+    : 'Shopify storefront';
+  const closeOnboarding = () => {
+    setOnboardingOpen(false);
+    setConnectCardUrl(null);
+    setOnboardingError(null);
+    setOnboardingTarget(null);
+    setOnboardingLoading(false);
   };
 
   return (
@@ -1970,67 +1985,103 @@ export default function App() {
             </div>
 
             <div className="connect-card-body">
-              {onboardingError ? (
+              {onboardingLoading ? (
+                <div className="connect-card-loading">
+                  <RefreshCw size={18} className="spin" />
+                  <div>
+                    <strong>Preparing Shopify setup</strong>
+                    <p>
+                      Flonetic is checking the live Fivetran destination and
+                      source prerequisites before opening authorization.
+                    </p>
+                  </div>
+                </div>
+              ) : onboardingError ? (
                 <div className="connect-card-error">
                   <AlertTriangle size={18} />
                   <div>
-                    <strong>Connection setup failed</strong>
-                    <p>{onboardingError}</p>
+                    <strong>Shopify authorization did not start</strong>
+                    <p>
+                      Flonetic could not prepare the live Fivetran data
+                      destination or destination group required before Shopify
+                      authorization can open. Shopify is not connected or
+                      authorized yet.
+                    </p>
+                    <div className="connect-card-error-detail">
+                      {onboardingError}
+                    </div>
+                    <ul className="connect-card-next-steps">
+                      <li>
+                        Check that the live Fivetran API credentials are
+                        correct.
+                      </li>
+                      <li>
+                        Ensure the Fivetran account can access or create
+                        destination groups.
+                      </li>
+                      <li>
+                        Retry setup after the destination prerequisite is fixed.
+                      </li>
+                    </ul>
                   </div>
                 </div>
               ) : (
                 <p>
-                  Please authorize Flonetic to access your {onboardingTarget}{' '}
-                  data. We do not store your credentials.
+                  Please authorize Flonetic to access your{' '}
+                  {onboardingSourceLabel} data. We do not store your
+                  credentials.
                 </p>
               )}
 
-              <div className="iframe-mock">
-                <div className="iframe-header">
-                  <ShieldCheck size={16} className="text-success" />
-                  <span>
-                    {connectCardUrl || 'https://fivetran.com/connect-card'}
-                  </span>
+              {onboardingError ? (
+                <div className="connect-card-actions">
+                  <button
+                    onClick={() =>
+                      onboardingTarget && handleConnectCard(onboardingTarget)
+                    }
+                    className="primary-btn"
+                    disabled={onboardingLoading || !onboardingTarget}
+                  >
+                    <RefreshCw size={14} />
+                    Retry setup
+                  </button>
+                  <button onClick={closeOnboarding} className="sec-btn">
+                    Close
+                  </button>
                 </div>
-                <div className="iframe-content">
-                  <Database size={48} className="hub-glow-icon mb-4" />
-                  <h3>
-                    Authorize{' '}
-                    {onboardingTarget
-                      ? connectorDisplayName(onboardingTarget)
-                      : ''}
-                  </h3>
-                  {connectCardUrl && (
-                    <a
-                      href={connectCardUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="connect-card-link"
-                    >
-                      Open secure card
-                    </a>
-                  )}
-                  {!onboardingError ? (
+              ) : !onboardingLoading ? (
+                <div className="iframe-mock">
+                  <div className="iframe-header">
+                    <ShieldCheck size={16} className="text-success" />
+                    <span>
+                      {connectCardUrl || 'https://fivetran.com/connect-card'}
+                    </span>
+                  </div>
+                  <div className="iframe-content">
+                    <Database size={48} className="hub-glow-icon mb-4" />
+                    <h3>Authorize {onboardingSourceLabel}</h3>
+                    {connectCardUrl && (
+                      <a
+                        href={connectCardUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="connect-card-link"
+                      >
+                        Open secure card
+                      </a>
+                    )}
                     <button
                       onClick={finishOnboarding}
                       className="primary-btn button-pulse mt-4"
+                      disabled={onboardingLoading || !connectCardUrl}
                     >
-                      Simulate: Grant Access
+                      {isSimulationMode
+                        ? 'Simulate: Grant Access'
+                        : 'I completed authorization'}
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setOnboardingOpen(false);
-                        setOnboardingError(null);
-                        setOnboardingTarget(null);
-                      }}
-                      className="sec-btn mt-4"
-                    >
-                      Close
-                    </button>
-                  )}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </div>
           </div>
         </div>
