@@ -12,7 +12,9 @@ def load_environment() -> None:
 
     environment = os.getenv("FLONETIC_ENV", "development").strip()
     if environment:
-        load_dotenv(find_dotenv(f".env.{environment}", usecwd=True), override=True)
+        # Keep explicit environment variables in the shell as the source of truth
+        # so local overrides (for example when switching ports) are never lost.
+        load_dotenv(find_dotenv(f".env.{environment}", usecwd=True), override=False)
 
 
 load_environment()

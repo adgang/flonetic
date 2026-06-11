@@ -12,6 +12,13 @@ export default defineConfig(({ mode }) => {
     ...loadEnv(environment, repoRoot, ''),
     ...process.env,
   };
+  const backendHost = env.FLONETIC_HOST || '127.0.0.1';
+  const backendPort = Number(env.FLONETIC_PORT || 8001);
+  const backendTarget =
+    env.FLONETIC_API_PROXY_TARGET &&
+    env.FLONETIC_API_PROXY_TARGET.trim().length > 0
+      ? env.FLONETIC_API_PROXY_TARGET
+      : `http://${backendHost}:${backendPort}`;
   const https =
     env.FLONETIC_TLS_KEY && env.FLONETIC_TLS_CERT
       ? {
@@ -25,11 +32,17 @@ export default defineConfig(({ mode }) => {
     server: {
       host: '0.0.0.0',
       port: Number(env.FLONETIC_WEB_PORT || 5173),
+      strictPort: true,
       https,
-      allowedHosts: ['localhost', '127.0.0.1', 'flonetic.app', 'flonetic.local'],
+      allowedHosts: [
+        'localhost',
+        '127.0.0.1',
+        'flonetic.app',
+        'flonetic.local',
+      ],
       proxy: {
         '/api': {
-          target: env.FLONETIC_API_PROXY_TARGET || 'http://127.0.0.1:8001',
+          target: backendTarget,
           changeOrigin: true,
         },
       },
