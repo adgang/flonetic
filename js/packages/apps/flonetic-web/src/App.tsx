@@ -125,6 +125,7 @@ export default function App() {
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
   const [signupLoading, setSignupLoading] = useState<boolean>(false);
   const [signupForm, setSignupForm] = useState({
+    tenant_id: '',
     owner_name: '',
     owner_email: '',
     business_name: '',
@@ -174,6 +175,25 @@ export default function App() {
   // Refs
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  const buildSignupDefaults = (tenantList: Tenant[]) => {
+    const nextStoreNumber =
+      tenantList.reduce((max, tenant) => {
+        const match = tenant.id.match(/^store[_-](\d+)$/);
+        if (!match) return max;
+        return Math.max(max, Number(match[1]));
+      }, 0) + 1;
+    const tenantId = `store_${nextStoreNumber}`;
+    const displayName = `Store${nextStoreNumber}`;
+
+    return {
+      tenant_id: tenantId,
+      owner_name: `${displayName} Owner`,
+      owner_email: `owner@${tenantId}.com`,
+      business_name: displayName,
+      shop_domain: 'yesbero.myshopify.com',
+    };
+  };
+
   const apiFetch = (url: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     headers.set('X-Flonetic-Tenant', activeTenantId);
@@ -188,7 +208,11 @@ export default function App() {
       const res = await fetch('/api/tenants');
       if (res.ok) {
         const data = await res.json();
-        setTenants(data.tenants || []);
+        const tenantList = data.tenants || [];
+        setTenants(tenantList);
+        setSignupForm((prev) =>
+          prev.tenant_id ? prev : buildSignupDefaults(tenantList),
+        );
       }
     } catch (e) {
       console.error('Failed to fetch tenants', e);
@@ -722,6 +746,18 @@ export default function App() {
                 <span>Create a new workspace</span>
               </div>
               <div className="signup-grid">
+                <input
+                  required
+                  value={signupForm.tenant_id}
+                  onChange={(e) =>
+                    setSignupForm((prev) => ({
+                      ...prev,
+                      tenant_id: e.target.value,
+                    }))
+                  }
+                  placeholder="Tenant ID"
+                  className="form-input glass-panel"
+                />
                 <input
                   required
                   value={signupForm.owner_name}
