@@ -521,9 +521,49 @@ export default function App() {
   );
   const currentLoginTenant =
     tenants.find((tenant) => tenant.id === activeTenantId) || activeTenant;
-  const connectedStoreCount = ownedStores.filter(
-    (store) => store.connection_status === 'CONNECTED',
+  const isSimulationMode = simulate;
+  const modeLabel = isSimulationMode ? 'Simulation Mode' : 'Live Fivetran Mode';
+  const modeHelperText = isSimulationMode
+    ? 'Sandbox data and simulated connectors'
+    : 'Live credentials and live connector state';
+  const connectedStoreCount = ownedStores.filter((store) =>
+    isSimulationMode
+      ? store.connection_status === 'CONNECTED'
+      : store.connection_status === 'CREDENTIALS_PROVIDED',
   ).length;
+  const connectionSummary = isSimulationMode
+    ? `${connectedStoreCount} of ${ownedStores.length} storefronts connected in simulation`
+    : `${connectedStoreCount} of ${ownedStores.length} storefronts with credentials configured`;
+
+  const resolveStoreConnectionState = (store: OwnedStore) => {
+    if (isSimulationMode) {
+      const isConnected = store.connection_status === 'CONNECTED';
+      const hasWarning = store.schema_status === 'WARNING';
+      return {
+        statusLabel: isConnected ? 'Connected' : 'Reconnect needed',
+        statusClass: isConnected ? 'success' : 'danger',
+        metaLabel: hasWarning ? 'Schema warning' : 'Schema ok',
+        actionLabel: isConnected ? 'Reconnect Shopify' : 'Login to Shopify',
+        actionClass: isConnected
+          ? 'sec-btn store-action'
+          : 'primary-btn store-action',
+      };
+    }
+
+    const statusIsCredentialsProvided =
+      store.connection_status === 'CREDENTIALS_PROVIDED';
+    return {
+      statusLabel: statusIsCredentialsProvided
+        ? 'Credentials configured'
+        : 'Not configured',
+      statusClass: statusIsCredentialsProvided ? 'info' : 'danger',
+      metaLabel: 'Live mode: connector state loaded from platform',
+      actionLabel: statusIsCredentialsProvided
+        ? 'Inspect details'
+        : 'Open setup',
+      actionClass: 'primary-btn store-action',
+    };
+  };
 
   return (
     <div className="app-container">
@@ -570,6 +610,13 @@ export default function App() {
               Live Fivetran
             </button>
           </div>
+
+          <span
+            className={`status-badge ${isSimulationMode ? 'info' : 'success'}`}
+          >
+            <Sparkles className="badge-icon" />
+            {modeLabel} ({modeHelperText})
+          </span>
 
           <div className="connection-badges">
             {ownerSession && (
@@ -721,774 +768,847 @@ export default function App() {
           </section>
         </main>
       ) : (
-      <main className="main-content">
-        {/* Left Pane - Console Viewer */}
-        <section className="visualizer-pane glass-panel">
-          <div className="pane-header tabs-header">
-            <div className="view-tabs">
-              <button
-                onClick={() => setActiveTab('cockpit')}
-                className={`tab-btn ${activeTab === 'cockpit' ? 'active' : ''}`}
-              >
-                <TrendingUp size={14} /> Business CFO Cockpit
-              </button>
-              <button
-                onClick={() => setActiveTab('pipeline')}
-                className={`tab-btn ${activeTab === 'pipeline' ? 'active' : ''}`}
-              >
-                <Database size={14} /> Technical Data Pipeline
+        <main className="main-content">
+          {/* Left Pane - Console Viewer */}
+          <section className="visualizer-pane glass-panel">
+            <div className="pane-header tabs-header">
+              <div className="view-tabs">
+                <button
+                  onClick={() => setActiveTab('cockpit')}
+                  className={`tab-btn ${activeTab === 'cockpit' ? 'active' : ''}`}
+                >
+                  <TrendingUp size={14} />{' '}
+                  {isSimulationMode
+                    ? 'Simulation CFO Cockpit'
+                    : 'Live CFO Cockpit'}
+                </button>
+                <button
+                  onClick={() => setActiveTab('pipeline')}
+                  className={`tab-btn ${activeTab === 'pipeline' ? 'active' : ''}`}
+                >
+                  <Database size={14} />{' '}
+                  {isSimulationMode
+                    ? 'Technical Data Simulation'
+                    : 'Live Data Pipeline'}
+                </button>
+              </div>
+              <button className="icon-btn-text" onClick={fetchState}>
+                <RefreshCw size={12} /> Sync State
               </button>
             </div>
-            <button className="icon-btn-text" onClick={fetchState}>
-              <RefreshCw size={12} /> Sync State
-            </button>
-          </div>
 
-          {activeTab === 'cockpit' ? (
-            /* ==========================================
+            {activeTab === 'cockpit' ? (
+              /* ==========================================
                TAB 1: BUSINESS CFO COCKPIT VIEW
                ========================================== */
-            <div className="cockpit-container">
-              <div className="owned-stores-panel glass-panel">
-                <div className="owned-stores-summary">
-                  <span className="section-eyebrow">Owned Shopify stores</span>
-                  <h2>{activeTenant?.name || currentLoginTenant?.name}</h2>
-                  <p>
-                    {connectedStoreCount} of {ownedStores.length} storefronts
-                    are connected to Fivetran.
-                  </p>
-                </div>
-                <div className="owned-store-grid">
-                  {ownedStores.map((store) => {
-                    const isConnected =
-                      store.connection_status === 'CONNECTED';
-                    const hasWarning = store.schema_status === 'WARNING';
-                    return (
-                      <div
-                        key={store.id}
-                        className={`owned-store-card ${isConnected ? 'success' : 'danger'}`}
-                      >
-                        <div className="owned-store-topline">
-                          <Store size={18} />
-                          <span
-                            className={`mini-status ${isConnected ? 'success' : 'danger'}`}
-                          >
-                            {isConnected ? 'Connected' : 'Reconnect needed'}
-                          </span>
-                        </div>
-                        <h3>{store.name}</h3>
-                        <p>{store.shop_domain}</p>
-                        <div className="owned-store-meta">
-                          <span>{store.region}</span>
-                          <span>{hasWarning ? 'Schema warning' : 'Schema ok'}</span>
-                        </div>
-                        <button
-                          onClick={() => handleConnectCard(store.connection_id)}
-                          className={
-                            isConnected
-                              ? 'sec-btn store-action'
-                              : 'primary-btn store-action'
-                          }
-                        >
-                          {isConnected ? 'Reconnect Shopify' : 'Login to Shopify'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Financial KPI Dashboard Cards */}
-              <div className="kpi-row">
-                <div className="kpi-card glass-panel highlight">
-                  <span className="kpi-lbl">Consolidated Net Revenue</span>
-                  <span className="kpi-val">
-                    ${kpis.revenue.net_revenue?.toLocaleString()}
-                  </span>
-                  <span className="kpi-desc">
-                    Shopify Store Sales minus Stripe Refunds
-                  </span>
-                </div>
-
-                <div className="kpi-card glass-panel">
-                  <span className="kpi-lbl">Shopify US Gross</span>
-                  <span className="kpi-val text-success">
-                    ${kpis.revenue.shopify_us_sales?.toLocaleString()}
-                  </span>
-                  <span className="kpi-desc">
-                    Status: <b>Active</b>
-                  </span>
-                </div>
-
-                <div className="kpi-card glass-panel">
-                  <span className="kpi-lbl">Shopify EU Gross</span>
-                  {kpis.revenue.is_eu_syncing ? (
-                    <span className="kpi-val text-success">
-                      ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
+              <div className="cockpit-container">
+                <div className="owned-stores-panel glass-panel">
+                  <div className="owned-stores-summary">
+                    <span className="section-eyebrow">
+                      Owned Shopify stores
                     </span>
-                  ) : (
-                    <span className="kpi-val text-danger">Stale ($0.00)</span>
-                  )}
-                  <span className="kpi-desc">
-                    Status:{' '}
-                    <b
-                      className={
-                        kpis.revenue.is_eu_syncing
-                          ? 'text-success'
-                          : 'text-danger'
-                      }
-                    >
-                      {kpis.revenue.is_eu_syncing
-                        ? 'Active'
-                        : 'Offline / Error'}
-                    </b>
-                  </span>
-                </div>
-
-                <div className="kpi-card glass-panel">
-                  <span className="kpi-lbl">Stripe Refunds</span>
-                  <span className="kpi-val text-warning">
-                    -${kpis.revenue.stripe_refunds?.toLocaleString()}
-                  </span>
-                  <span className="kpi-desc">
-                    Status: <b>Active</b>
-                  </span>
-                </div>
-              </div>
-
-              {/* Product Return rates & refund cadence */}
-              <div className="dashboard-grid">
-                <div className="metrics-box glass-panel">
-                  <span className="lbl">Product Return Cadence Analysis</span>
-                  <div className="product-return-list">
-                    <div className="return-row header">
-                      <span>Product Name</span>
-                      <span>Refund Cadence</span>
-                      <span>Return Rate</span>
-                      <span>Dominant Reason</span>
-                    </div>
-
-                    {Object.entries(kpis.returns || {}).map(([name, val]) => {
-                      const rate = (val.returned / val.sold) * 100;
-                      const hasAlert = rate >= 15;
+                    <h2>{activeTenant?.name || currentLoginTenant?.name}</h2>
+                    <p>{connectionSummary}</p>
+                  </div>
+                  <div className="owned-store-grid">
+                    {ownedStores.map((store) => {
+                      const storeState = resolveStoreConnectionState(store);
                       return (
                         <div
-                          key={name}
-                          className={`return-row ${hasAlert ? 'alert-row' : ''}`}
+                          key={store.id}
+                          className={`owned-store-card ${storeState.statusClass}`}
                         >
-                          <span className="prod-name">
-                            <b>{name}</b>
-                          </span>
-                          <span>
-                            {val.returned} / {val.sold} units
-                          </span>
-                          <span
-                            className={
-                              hasAlert
-                                ? 'text-danger font-bold'
-                                : 'text-success'
+                          <div className="owned-store-topline">
+                            <Store size={18} />
+                            <span
+                              className={`mini-status ${storeState.statusClass}`}
+                            >
+                              {storeState.statusLabel}
+                            </span>
+                          </div>
+                          <h3>{store.name}</h3>
+                          <p>{store.shop_domain}</p>
+                          <div className="owned-store-meta">
+                            <span>{store.region}</span>
+                            <span>{storeState.metaLabel}</span>
+                          </div>
+                          <button
+                            onClick={() =>
+                              handleConnectCard(store.connection_id)
                             }
+                            className={storeState.actionClass}
                           >
-                            {rate.toFixed(1)}%
-                          </span>
-                          <span className="reason-text">
-                            {hasAlert && (
-                              <AlertTriangle size={12} className="icon-alert" />
-                            )}
-                            {val.reason}
-                          </span>
+                            {storeState.actionLabel}
+                          </button>
                         </div>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Friendly business store connections */}
-                <div className="stores-status-box glass-panel">
-                  <span className="lbl">Store Integration Connections</span>
-                  <div className="store-status-list">
-                    <div className="store-status-card glass-panel success">
-                      <div className="store-card-info">
-                        <h4>Shopify US Storefront</h4>
-                        <p className="sub">
-                          Synced schema. Config: shopify-us-store
-                        </p>
-                      </div>
-                      <span className="status-indicator success">
-                        Connected
+                {/* Financial KPI Dashboard Cards */}
+                <div className="kpi-row">
+                  <div className="kpi-card glass-panel highlight">
+                    <span className="kpi-lbl">Consolidated Net Revenue</span>
+                    <span className="kpi-val">
+                      ${kpis.revenue.net_revenue?.toLocaleString()}
+                    </span>
+                    <span className="kpi-desc">
+                      Shopify Store Sales minus Stripe Refunds
+                    </span>
+                  </div>
+
+                  <div className="kpi-card glass-panel">
+                    <span className="kpi-lbl">Shopify US Gross</span>
+                    <span className="kpi-val text-success">
+                      ${kpis.revenue.shopify_us_sales?.toLocaleString()}
+                    </span>
+                    <span className="kpi-desc">
+                      Status: <b>Active</b>
+                    </span>
+                  </div>
+
+                  <div className="kpi-card glass-panel">
+                    <span className="kpi-lbl">Shopify EU Gross</span>
+                    {kpis.revenue.is_eu_syncing ? (
+                      <span className="kpi-val text-success">
+                        ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
                       </span>
-                    </div>
-
-                    <div
-                      className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
-                    >
-                      <div className="store-card-info">
-                        <h4>Shopify EU Storefront</h4>
-                        <p className="sub">
-                          {kpis.revenue.is_eu_syncing
-                            ? 'Sync active.'
-                            : 'API Token expired or revoked. Net revenue is stale.'}
-                        </p>
-                      </div>
-                      {kpis.revenue.is_eu_syncing ? (
-                        <span className="status-indicator success">
-                          Connected
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => handleConnectCard('shopify_eu')}
-                          className="reconnect-btn button-pulse"
-                        >
-                          Reconnect
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="store-status-card glass-panel success">
-                      <div className="store-card-info">
-                        <h4>Stripe Payments Gateway</h4>
-                        <p className="sub">
-                          Sync active. Processing customer card refunds.
-                        </p>
-                      </div>
-                      <span className="status-indicator success">
-                        Connected
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Simple business instructions */}
-              <div className="cockpit-info-banner glass-panel">
-                <Sparkles size={16} className="text-primary" />
-                <p>
-                  <b>Virtual CFO Note:</b> Shopify EU is currently disconnected,
-                  leaving your net sales calculations incomplete. Ask the AI
-                  Co-pilot: <i>"Fix the Shopify EU credentials"</i> to
-                  re-authorize the sync and update the business cockpit charts.
-                </p>
-              </div>
-            </div>
-          ) : (
-            /* ==========================================
-               TAB 2: TECHNICAL DATA PIPELINE VIEW
-               ========================================== */
-            <div className="pipeline-container">
-              {/* Technical Node Graph */}
-              <div className="pipeline-flow">
-                {/* Column 1: Sources */}
-                <div className="pipeline-col sources-col">
-                  <h3>Data Sources</h3>
-                  <div className="connector-list">
-                    {connections.map((c) => {
-                      const isSelected = selectedConnectorId === c.id;
-                      const isSyncing = c.status.sync_state === 'SYNCING';
-                      const hasFailed =
-                        c.status.setup_state === 'FAILED' ||
-                        c.status.update_state === 'FAILED';
-                      const hasWarning = c.status.update_state === 'WARNING';
-
-                      let statusClass = 'success';
-                      if (isSyncing) statusClass = 'info';
-                      else if (hasFailed) statusClass = 'danger';
-                      else if (hasWarning) statusClass = 'warning';
-
-                      return (
-                        <div
-                          key={c.id}
-                          onClick={() => setSelectedConnectorId(c.id)}
-                          className={`connector-card glass-panel ${isSelected ? 'active' : ''}`}
-                        >
-                          <div className="card-top">
-                            <span className="connector-name">{c.id}</span>
-                            <span className={`status-indicator ${statusClass}`}>
-                              {c.status.sync_state === 'SYNCING'
-                                ? 'Syncing'
-                                : hasFailed
-                                  ? 'Failed'
-                                  : hasWarning
-                                    ? 'Warn'
-                                    : 'Active'}
-                            </span>
-                          </div>
-                          <div className="card-details">
-                            <span>
-                              Service: <b>{c.service}</b>
-                            </span>
-                            <span>
-                              Schema: <code>{c.schema}</code>
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Column 2: Connectors flow lines */}
-                <div className="pipeline-col-spacer">
-                  <div className="flow-connector">
-                    <div
-                      className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
-                    ></div>
-                  </div>
-                </div>
-
-                {/* Column 3: Fivetran central hub */}
-                <div className="pipeline-col hub-col">
-                  <div className="fivetran-hub glass-panel">
-                    <div className="hub-core">
-                      <Sparkles className="hub-glow-icon" />
-                      <span>FIVETRAN</span>
-                    </div>
-                    <p>MCP ORCHESTRATION</p>
-                  </div>
-                </div>
-
-                {/* Column 4: Warehouse flow lines */}
-                <div className="pipeline-col-spacer">
-                  <div className="flow-connector">
-                    <div
-                      className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
-                    ></div>
-                  </div>
-                </div>
-
-                {/* Column 5: Snowflake Destination Warehouse & dbt Transforms */}
-                <div className="pipeline-col destination-col">
-                  <h3>Snowflake DW & dbt</h3>
-                  <div className="destination-card glass-panel">
-                    <div className="card-top">
-                      <Database className="dw-icon" />
-                      <span className="dw-title">Snowflake WH</span>
-                    </div>
-                    <div className="dw-details">
-                      <div className="dw-detail-row">
-                        <span>Schema Target:</span> <code>analytics_db</code>
-                      </div>
-                      <div className="dw-detail-row">
-                        <span>dbt transformations:</span>
-                        <div className="synced-tables">
-                          <span className="table-badge">fact_net_revenue</span>
-                          <span className="table-badge">fact_return_rates</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Fivetran Quickstart Deployments */}
-                  <h3 className="mt-4">Fivetran dbt Quickstarts</h3>
-                  <div className="quickstart-list">
-                    {Object.entries(quickstarts).map(([connId, status]) => (
-                      <div key={connId} className="quickstart-card glass-panel">
-                        <div className="card-top">
-                          <span>📦 {connId} package</span>
-                          <span
-                            className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}
-                          >
-                            {status === 'PROVISIONED'
-                              ? 'Deployed'
-                              : provisioningQuickstart &&
-                                  onboardingTarget === connId
-                                ? 'Deploying...'
-                                : 'Pending'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Selected connector detail pane */}
-              {selectedConnector ? (
-                <div className="detail-pane glass-panel">
-                  <div className="detail-header">
-                    <div>
-                      <h3>
-                        Connector details: <code>{selectedConnector.id}</code>
-                      </h3>
-                      <p className="sub">
-                        Fivetran Schema Name: {selectedConnector.schema}
-                      </p>
-                    </div>
-                    <div className="detail-actions">
-                      <button
-                        onClick={() => triggerSync(selectedConnector.id)}
-                        disabled={
-                          selectedConnector.status.sync_state === 'SYNCING'
+                    ) : (
+                      <span className="kpi-val text-danger">Stale ($0.00)</span>
+                    )}
+                    <span className="kpi-desc">
+                      Status:{' '}
+                      <b
+                        className={
+                          kpis.revenue.is_eu_syncing
+                            ? 'text-success'
+                            : 'text-danger'
                         }
-                        className="primary-btn"
                       >
-                        <Play size={12} /> Sync Now
-                      </button>
-                    </div>
+                        {kpis.revenue.is_eu_syncing
+                          ? 'Active'
+                          : 'Offline / Error'}
+                      </b>
+                    </span>
                   </div>
 
-                  <div className="detail-body">
-                    <div className="detail-grid">
-                      <div>
-                        <span className="lbl">Status Settings</span>
-                        <div className="kv-list">
-                          <div className="kv-row">
-                            <span>Sync Frequency:</span>{' '}
-                            <b>{selectedConnector.sync_frequency} minutes</b>
-                          </div>
-                          <div className="kv-row">
-                            <span>Setup Health:</span>
+                  <div className="kpi-card glass-panel">
+                    <span className="kpi-lbl">Stripe Refunds</span>
+                    <span className="kpi-val text-warning">
+                      -${kpis.revenue.stripe_refunds?.toLocaleString()}
+                    </span>
+                    <span className="kpi-desc">
+                      Status: <b>Active</b>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Product Return rates & refund cadence */}
+                <div className="dashboard-grid">
+                  <div className="metrics-box glass-panel">
+                    <span className="lbl">Product Return Cadence Analysis</span>
+                    <div className="product-return-list">
+                      <div className="return-row header">
+                        <span>Product Name</span>
+                        <span>Refund Cadence</span>
+                        <span>Return Rate</span>
+                        <span>Dominant Reason</span>
+                      </div>
+
+                      {Object.entries(kpis.returns || {}).map(([name, val]) => {
+                        const rate = (val.returned / val.sold) * 100;
+                        const hasAlert = rate >= 15;
+                        return (
+                          <div
+                            key={name}
+                            className={`return-row ${hasAlert ? 'alert-row' : ''}`}
+                          >
+                            <span className="prod-name">
+                              <b>{name}</b>
+                            </span>
+                            <span>
+                              {val.returned} / {val.sold} units
+                            </span>
                             <span
                               className={
-                                selectedConnector.status.setup_state ===
-                                'FAILED'
-                                  ? 'text-danger'
+                                hasAlert
+                                  ? 'text-danger font-bold'
                                   : 'text-success'
                               }
                             >
-                              <b>{selectedConnector.status.setup_state}</b>
+                              {rate.toFixed(1)}%
+                            </span>
+                            <span className="reason-text">
+                              {hasAlert && (
+                                <AlertTriangle
+                                  size={12}
+                                  className="icon-alert"
+                                />
+                              )}
+                              {val.reason}
                             </span>
                           </div>
-                          <div className="kv-row">
-                            <span>Last Sync Status:</span>
-                            <span
-                              className={
-                                selectedConnector.status.update_state ===
-                                'SUCCESS'
-                                  ? 'text-success'
-                                  : selectedConnector.status.update_state ===
-                                      'WARNING'
-                                    ? 'text-warning'
-                                    : 'text-danger'
-                              }
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Friendly business store connections */}
+                  <div className="stores-status-box glass-panel">
+                    <span className="lbl">Store Integration Connections</span>
+                    {isSimulationMode ? (
+                      <div className="store-status-list">
+                        <div className="store-status-card glass-panel success">
+                          <div className="store-card-info">
+                            <h4>Shopify US Storefront</h4>
+                            <p className="sub">
+                              Synced schema. Config: shopify-us-store
+                            </p>
+                          </div>
+                          <span className="status-indicator success">
+                            Connected
+                          </span>
+                        </div>
+
+                        <div
+                          className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
+                        >
+                          <div className="store-card-info">
+                            <h4>Shopify EU Storefront</h4>
+                            <p className="sub">
+                              {kpis.revenue.is_eu_syncing
+                                ? 'Sync active.'
+                                : 'API Token expired or revoked. Net revenue is stale.'}
+                            </p>
+                          </div>
+                          {kpis.revenue.is_eu_syncing ? (
+                            <span className="status-indicator success">
+                              Connected
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => handleConnectCard('shopify_eu')}
+                              className="reconnect-btn button-pulse"
                             >
-                              <b>{selectedConnector.status.update_state}</b>
-                            </span>
+                              Reconnect
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="store-status-card glass-panel success">
+                          <div className="store-card-info">
+                            <h4>Stripe Payments Gateway</h4>
+                            <p className="sub">
+                              Sync active. Processing customer card refunds.
+                            </p>
                           </div>
+                          <span className="status-indicator success">
+                            Connected
+                          </span>
                         </div>
                       </div>
-
-                      <div>
-                        <span className="lbl">Configuration parameters</span>
-                        <div className="kv-list">
-                          {Object.entries(selectedConnector.config).map(
-                            ([k, v]) => (
-                              <div className="kv-row" key={k}>
-                                <span>{k}:</span> <code>{String(v)}</code>
+                    ) : (
+                      <div className="store-status-list">
+                        {connections.length === 0 ? (
+                          <p className="sub">
+                            Live mode is selected. Start by opening a workspace
+                            connector from the Technical Data Pipeline view to
+                            view live sync state.
+                          </p>
+                        ) : (
+                          connections.map((connection) => (
+                            <div
+                              key={connection.id}
+                              className="store-status-card glass-panel"
+                            >
+                              <div className="store-card-info">
+                                <h4>{connection.id}</h4>
+                                <p className="sub">{connection.schema}</p>
                               </div>
-                            ),
-                          )}
+                              <span
+                                className={`status-indicator ${
+                                  connection.status.sync_state === 'SYNCING'
+                                    ? 'info'
+                                    : connection.status.setup_state === 'FAILED'
+                                      ? 'danger'
+                                      : connection.status.update_state ===
+                                          'WARNING'
+                                        ? 'warning'
+                                        : 'success'
+                                }`}
+                              >
+                                {connection.status.setup_state === 'FAILED'
+                                  ? 'Failed'
+                                  : connection.status.sync_state === 'SYNCING'
+                                    ? 'Syncing'
+                                    : 'Live'}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Simple business instructions */}
+                <div className="cockpit-info-banner glass-panel">
+                  <Sparkles size={16} className="text-primary" />
+                  <p>
+                    {isSimulationMode
+                      ? 'Virtual CFO Note: Shopify EU is currently disconnected, leaving your net sales calculations incomplete. Ask the AI Co-pilot: "Fix the Shopify EU credentials" to re-authorize the sync and update the business cockpit charts.'
+                      : 'Live Mode Note: connector health and sync state are shown from the live platform. Ask the AI Co-pilot to inspect live sync status, schema drift, or failed connector setup tests.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              /* ==========================================
+               TAB 2: TECHNICAL DATA PIPELINE VIEW
+               ========================================== */
+              <div className="pipeline-container">
+                {/* Technical Node Graph */}
+                <div className="pipeline-flow">
+                  {/* Column 1: Sources */}
+                  <div className="pipeline-col sources-col">
+                    <h3>Data Sources</h3>
+                    <div className="connector-list">
+                      {connections.map((c) => {
+                        const isSelected = selectedConnectorId === c.id;
+                        const isSyncing = c.status.sync_state === 'SYNCING';
+                        const hasFailed =
+                          c.status.setup_state === 'FAILED' ||
+                          c.status.update_state === 'FAILED';
+                        const hasWarning = c.status.update_state === 'WARNING';
+
+                        let statusClass = 'success';
+                        if (isSyncing) statusClass = 'info';
+                        else if (hasFailed) statusClass = 'danger';
+                        else if (hasWarning) statusClass = 'warning';
+
+                        return (
+                          <div
+                            key={c.id}
+                            onClick={() => setSelectedConnectorId(c.id)}
+                            className={`connector-card glass-panel ${isSelected ? 'active' : ''}`}
+                          >
+                            <div className="card-top">
+                              <span className="connector-name">{c.id}</span>
+                              <span
+                                className={`status-indicator ${statusClass}`}
+                              >
+                                {c.status.sync_state === 'SYNCING'
+                                  ? 'Syncing'
+                                  : hasFailed
+                                    ? 'Failed'
+                                    : hasWarning
+                                      ? 'Warn'
+                                      : 'Active'}
+                              </span>
+                            </div>
+                            <div className="card-details">
+                              <span>
+                                Service: <b>{c.service}</b>
+                              </span>
+                              <span>
+                                Schema: <code>{c.schema}</code>
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Column 2: Connectors flow lines */}
+                  <div className="pipeline-col-spacer">
+                    <div className="flow-connector">
+                      <div
+                        className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Column 3: Fivetran central hub */}
+                  <div className="pipeline-col hub-col">
+                    <div className="fivetran-hub glass-panel">
+                      <div className="hub-core">
+                        <Sparkles className="hub-glow-icon" />
+                        <span>FIVETRAN</span>
+                      </div>
+                      <p>MCP ORCHESTRATION</p>
+                    </div>
+                  </div>
+
+                  {/* Column 4: Warehouse flow lines */}
+                  <div className="pipeline-col-spacer">
+                    <div className="flow-connector">
+                      <div
+                        className={`flow-line ${connections.some((c) => c.status.sync_state === 'SYNCING') ? 'syncing' : ''}`}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Column 5: Snowflake Destination Warehouse & dbt Transforms */}
+                  <div className="pipeline-col destination-col">
+                    <h3>Snowflake DW & dbt</h3>
+                    <div className="destination-card glass-panel">
+                      <div className="card-top">
+                        <Database className="dw-icon" />
+                        <span className="dw-title">Snowflake WH</span>
+                      </div>
+                      <div className="dw-details">
+                        <div className="dw-detail-row">
+                          <span>Schema Target:</span> <code>analytics_db</code>
+                        </div>
+                        <div className="dw-detail-row">
+                          <span>dbt transformations:</span>
+                          <div className="synced-tables">
+                            <span className="table-badge">
+                              fact_net_revenue
+                            </span>
+                            <span className="table-badge">
+                              fact_return_rates
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Setup test list if failed */}
-                    {selectedConnector.status.setup_tests &&
-                      selectedConnector.status.setup_tests.length > 0 && (
-                        <div className="tests-section">
-                          <span className="lbl">
-                            Fivetran Connection Setup Tests
-                          </span>
-                          <div className="test-list">
-                            {selectedConnector.status.setup_tests.map(
-                              (t, idx) => (
-                                <div key={idx} className="test-row glass-panel">
-                                  {t.status === 'SUCCESS' ? (
-                                    <CheckCircle2
-                                      size={16}
-                                      className="text-success"
-                                    />
-                                  ) : (
-                                    <XCircle
-                                      size={16}
-                                      className="text-danger"
-                                    />
-                                  )}
-                                  <div className="test-info">
-                                    <span>
-                                      <b>{t.name}</b>
-                                    </span>
-                                    <span className="sub">{t.message}</span>
-                                  </div>
+                    {/* Fivetran Quickstart Deployments */}
+                    <h3 className="mt-4">Fivetran dbt Quickstarts</h3>
+                    <div className="quickstart-list">
+                      {Object.entries(quickstarts).map(([connId, status]) => (
+                        <div
+                          key={connId}
+                          className="quickstart-card glass-panel"
+                        >
+                          <div className="card-top">
+                            <span>📦 {connId} package</span>
+                            <span
+                              className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}
+                            >
+                              {status === 'PROVISIONED'
+                                ? 'Deployed'
+                                : provisioningQuickstart &&
+                                    onboardingTarget === connId
+                                  ? 'Deploying...'
+                                  : 'Pending'}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selected connector detail pane */}
+                {selectedConnector ? (
+                  <div className="detail-pane glass-panel">
+                    <div className="detail-header">
+                      <div>
+                        <h3>
+                          Connector details: <code>{selectedConnector.id}</code>
+                        </h3>
+                        <p className="sub">
+                          Fivetran Schema Name: {selectedConnector.schema}
+                        </p>
+                      </div>
+                      <div className="detail-actions">
+                        <button
+                          onClick={() => triggerSync(selectedConnector.id)}
+                          disabled={
+                            selectedConnector.status.sync_state === 'SYNCING'
+                          }
+                          className="primary-btn"
+                        >
+                          <Play size={12} /> Sync Now
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="detail-body">
+                      <div className="detail-grid">
+                        <div>
+                          <span className="lbl">Status Settings</span>
+                          <div className="kv-list">
+                            <div className="kv-row">
+                              <span>Sync Frequency:</span>{' '}
+                              <b>{selectedConnector.sync_frequency} minutes</b>
+                            </div>
+                            <div className="kv-row">
+                              <span>Setup Health:</span>
+                              <span
+                                className={
+                                  selectedConnector.status.setup_state ===
+                                  'FAILED'
+                                    ? 'text-danger'
+                                    : 'text-success'
+                                }
+                              >
+                                <b>{selectedConnector.status.setup_state}</b>
+                              </span>
+                            </div>
+                            <div className="kv-row">
+                              <span>Last Sync Status:</span>
+                              <span
+                                className={
+                                  selectedConnector.status.update_state ===
+                                  'SUCCESS'
+                                    ? 'text-success'
+                                    : selectedConnector.status.update_state ===
+                                        'WARNING'
+                                      ? 'text-warning'
+                                      : 'text-danger'
+                                }
+                              >
+                                <b>{selectedConnector.status.update_state}</b>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="lbl">Configuration parameters</span>
+                          <div className="kv-list">
+                            {Object.entries(selectedConnector.config).map(
+                              ([k, v]) => (
+                                <div className="kv-row" key={k}>
+                                  <span>{k}:</span> <code>{String(v)}</code>
                                 </div>
                               ),
                             )}
                           </div>
                         </div>
-                      )}
+                      </div>
 
-                    {/* Schema Drift details (Shopify US column drift) */}
-                    {selectedConnector.id === 'shopify_us' && (
-                      <div className="drift-section">
-                        <span className="lbl">
-                          Shopify US Schema Config & Drift Warning
-                        </span>
-                        <div className="schema-view glass-panel">
-                          <div className="schema-table-header">
-                            <span>
-                              Table: <b>customers</b>
+                      {/* Setup test list if failed */}
+                      {selectedConnector.status.setup_tests &&
+                        selectedConnector.status.setup_tests.length > 0 && (
+                          <div className="tests-section">
+                            <span className="lbl">
+                              Fivetran Connection Setup Tests
                             </span>
-                            <span className="badge warning">
-                              3 columns unmapped
-                            </span>
-                          </div>
-                          <div className="schema-columns-list">
-                            <div className="col-row header">
-                              <span>Column Name</span>
-                              <span>Sync Status</span>
-                              <span>Source Description</span>
-                            </div>
-
-                            <div className="col-row">
-                              <span>id</span>
-                              <span className="text-success">Active Sync</span>
-                              <span className="sub">Customer primary key</span>
-                            </div>
-                            <div className="col-row">
-                              <span>email</span>
-                              <span className="text-success">Active Sync</span>
-                              <span className="sub">Contact email</span>
-                            </div>
-
-                            {/* Disabled columns representing drift */}
-                            <div className="col-row warning">
-                              <span>phone_number</span>
-                              <span className="text-warning">
-                                Disabled (Drift)
-                              </span>
-                              <span className="sub">
-                                New column detected in source Shopify API
-                              </span>
-                            </div>
-                            <div className="col-row warning">
-                              <span>loyalty_tier</span>
-                              <span className="text-warning">
-                                Disabled (Drift)
-                              </span>
-                              <span className="sub">
-                                New column: Customer loyalty tier level
-                              </span>
-                            </div>
-                            <div className="col-row warning">
-                              <span>sizing_feedback</span>
-                              <span className="text-warning">
-                                Disabled (Drift)
-                              </span>
-                              <span className="sub">
-                                New column: Customer sizing feedback details
-                              </span>
+                            <div className="test-list">
+                              {selectedConnector.status.setup_tests.map(
+                                (t, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="test-row glass-panel"
+                                  >
+                                    {t.status === 'SUCCESS' ? (
+                                      <CheckCircle2
+                                        size={16}
+                                        className="text-success"
+                                      />
+                                    ) : (
+                                      <XCircle
+                                        size={16}
+                                        className="text-danger"
+                                      />
+                                    )}
+                                    <div className="test-info">
+                                      <span>
+                                        <b>{t.name}</b>
+                                      </span>
+                                      <span className="sub">{t.message}</span>
+                                    </div>
+                                  </div>
+                                ),
+                              )}
                             </div>
                           </div>
-                          <div className="schema-footer">
-                            <p className="sub text-warning">
-                              💡 Command the agent:{' '}
-                              <i>"Enable the new Shopify US schema columns"</i>{' '}
-                              to add these columns to the sync configuration.
-                            </p>
+                        )}
+
+                      {/* Schema Drift details (Shopify US column drift) */}
+                      {selectedConnector.id === 'shopify_us' && (
+                        <div className="drift-section">
+                          <span className="lbl">
+                            Shopify US Schema Config & Drift Warning
+                          </span>
+                          <div className="schema-view glass-panel">
+                            <div className="schema-table-header">
+                              <span>
+                                Table: <b>customers</b>
+                              </span>
+                              <span className="badge warning">
+                                3 columns unmapped
+                              </span>
+                            </div>
+                            <div className="schema-columns-list">
+                              <div className="col-row header">
+                                <span>Column Name</span>
+                                <span>Sync Status</span>
+                                <span>Source Description</span>
+                              </div>
+
+                              <div className="col-row">
+                                <span>id</span>
+                                <span className="text-success">
+                                  Active Sync
+                                </span>
+                                <span className="sub">
+                                  Customer primary key
+                                </span>
+                              </div>
+                              <div className="col-row">
+                                <span>email</span>
+                                <span className="text-success">
+                                  Active Sync
+                                </span>
+                                <span className="sub">Contact email</span>
+                              </div>
+
+                              {/* Disabled columns representing drift */}
+                              <div className="col-row warning">
+                                <span>phone_number</span>
+                                <span className="text-warning">
+                                  Disabled (Drift)
+                                </span>
+                                <span className="sub">
+                                  New column detected in source Shopify API
+                                </span>
+                              </div>
+                              <div className="col-row warning">
+                                <span>loyalty_tier</span>
+                                <span className="text-warning">
+                                  Disabled (Drift)
+                                </span>
+                                <span className="sub">
+                                  New column: Customer loyalty tier level
+                                </span>
+                              </div>
+                              <div className="col-row warning">
+                                <span>sizing_feedback</span>
+                                <span className="text-warning">
+                                  Disabled (Drift)
+                                </span>
+                                <span className="sub">
+                                  New column: Customer sizing feedback details
+                                </span>
+                              </div>
+                            </div>
+                            <div className="schema-footer">
+                              <p className="sub text-warning">
+                                💡 Command the agent:{' '}
+                                <i>
+                                  "Enable the new Shopify US schema columns"
+                                </i>{' '}
+                                to add these columns to the sync configuration.
+                              </p>
+                            </div>
                           </div>
                         </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="detail-pane empty glass-panel">
+                    <HelpCircle size={32} className="text-muted" />
+                    <p>
+                      Select a connector from the pipeline map to inspect raw
+                      connection details, schema drift configs, and setup log
+                      runs.
+                    </p>
+                  </div>
+                )}
+
+                {/* Sync Activity log feed */}
+                <div className="logs-panel glass-panel">
+                  <div className="logs-header">
+                    <h3>Fivetran Sync Logs</h3>
+                  </div>
+                  <div className="logs-list">
+                    {logs.map((l, idx) => (
+                      <div key={idx} className="log-row">
+                        <span className="log-time">
+                          {l.timestamp
+                            ? new Date(l.timestamp).toLocaleTimeString()
+                            : 'Recent'}
+                        </span>
+                        <span className="log-conn">[{l.connector_id}]</span>
+                        <span className="log-msg">{l.message}</span>
                       </div>
-                    )}
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Right Pane - Chat */}
+          <section className="chat-pane glass-panel">
+            <div className="pane-header">
+              <h2>AI Co-pilot CFO Console</h2>
+              <span className="status-indicator success">
+                Gemini 2.5 Active
+              </span>
+            </div>
+
+            <div className="chat-area">
+              {messages.length === 0 ? (
+                <div className="chat-empty">
+                  <Sparkles className="chat-welcome-icon" />
+                  <h3>Chat with Flonetic</h3>
+                  <p>
+                    Interact with your data pipelines and get revenue and
+                    product return analytics using natural language.
+                  </p>
+
+                  <span className="suggestion-title">Suggested Prompts:</span>
+                  <div className="suggestions-list">
+                    <button
+                      onClick={() =>
+                        sendSuggestion(
+                          'Check net revenue across all storefronts',
+                        )
+                      }
+                      className="suggestion-chip"
+                    >
+                      Check net revenue
+                    </button>
+                    <button
+                      onClick={() =>
+                        sendSuggestion(
+                          'Which products are losing us money due to returns?',
+                        )
+                      }
+                      className="suggestion-chip"
+                    >
+                      Audit return rate cadence
+                    </button>
+                    <button
+                      onClick={() =>
+                        sendSuggestion(
+                          'Fix the Shopify EU pipeline credentials',
+                        )
+                      }
+                      className="suggestion-chip"
+                    >
+                      Fix Shopify EU credentials
+                    </button>
+                    <button
+                      onClick={() =>
+                        sendSuggestion(
+                          'Enable the new Shopify US schema columns',
+                        )
+                      }
+                      className="suggestion-chip"
+                    >
+                      Enable Shopify US columns
+                    </button>
                   </div>
                 </div>
               ) : (
-                <div className="detail-pane empty glass-panel">
-                  <HelpCircle size={32} className="text-muted" />
-                  <p>
-                    Select a connector from the pipeline map to inspect raw
-                    connection details, schema drift configs, and setup log
-                    runs.
-                  </p>
-                </div>
-              )}
+                <div className="messages-list">
+                  {messages.map((m, idx) => (
+                    <div key={idx} className={`chat-row ${m.role}`}>
+                      <div className={`chat-bubble ${m.role}`}>{m.content}</div>
 
-              {/* Sync Activity log feed */}
-              <div className="logs-panel glass-panel">
-                <div className="logs-header">
-                  <h3>Fivetran Sync Logs</h3>
-                </div>
-                <div className="logs-list">
-                  {logs.map((l, idx) => (
-                    <div key={idx} className="log-row">
-                      <span className="log-time">
-                        {l.timestamp
-                          ? new Date(l.timestamp).toLocaleTimeString()
-                          : 'Recent'}
-                      </span>
-                      <span className="log-conn">[{l.connector_id}]</span>
-                      <span className="log-msg">{l.message}</span>
+                      {/* Thought trace JSON-RPC visualization */}
+                      {m.role === 'assistant' &&
+                        m.trace &&
+                        m.trace.length > 0 && (
+                          <div className="trace-section glass-panel">
+                            <button
+                              onClick={() =>
+                                setExpandedTraceIndex(
+                                  expandedTraceIndex === idx ? null : idx,
+                                )
+                              }
+                              className="trace-header-btn"
+                            >
+                              <Terminal size={12} />
+                              <span>
+                                AI thought trace ({m.trace.length} tool calls)
+                              </span>
+                              {expandedTraceIndex === idx ? (
+                                <ChevronUp size={12} />
+                              ) : (
+                                <ChevronDown size={12} />
+                              )}
+                            </button>
+
+                            {expandedTraceIndex === idx && (
+                              <div className="trace-details">
+                                {m.trace.map((t, tIdx) => (
+                                  <div key={tIdx} className="trace-call-row">
+                                    <div className="trace-call-header">
+                                      <span className="trace-tool-name">
+                                        mcp::fivetran::{t.tool}()
+                                      </span>
+                                      <span
+                                        className={`trace-status ${t.status}`}
+                                      >
+                                        {t.status}
+                                      </span>
+                                    </div>
+                                    <div className="trace-call-body">
+                                      <p className="trace-sub">Arguments:</p>
+                                      <pre>
+                                        {JSON.stringify(t.arguments, null, 2)}
+                                      </pre>
+                                      {t.status === 'success' && t.result && (
+                                        <>
+                                          <p className="trace-sub">
+                                            Result Data:
+                                          </p>
+                                          <pre className="result-data">
+                                            {JSON.stringify(t.result, null, 2)}
+                                          </pre>
+                                        </>
+                                      )}
+                                      {t.status === 'error' && (
+                                        <p className="trace-err">
+                                          Error: {t.error}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                     </div>
                   ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
 
-        {/* Right Pane - Chat */}
-        <section className="chat-pane glass-panel">
-          <div className="pane-header">
-            <h2>AI Co-pilot CFO Console</h2>
-            <span className="status-indicator success">Gemini 2.5 Active</span>
-          </div>
-
-          <div className="chat-area">
-            {messages.length === 0 ? (
-              <div className="chat-empty">
-                <Sparkles className="chat-welcome-icon" />
-                <h3>Chat with Flonetic</h3>
-                <p>
-                  Interact with your data pipelines and get revenue and product
-                  return analytics using natural language.
-                </p>
-
-                <span className="suggestion-title">Suggested Prompts:</span>
-                <div className="suggestions-list">
-                  <button
-                    onClick={() =>
-                      sendSuggestion('Check net revenue across all storefronts')
-                    }
-                    className="suggestion-chip"
-                  >
-                    Check net revenue
-                  </button>
-                  <button
-                    onClick={() =>
-                      sendSuggestion(
-                        'Which products are losing us money due to returns?',
-                      )
-                    }
-                    className="suggestion-chip"
-                  >
-                    Audit return rate cadence
-                  </button>
-                  <button
-                    onClick={() =>
-                      sendSuggestion('Fix the Shopify EU pipeline credentials')
-                    }
-                    className="suggestion-chip"
-                  >
-                    Fix Shopify EU credentials
-                  </button>
-                  <button
-                    onClick={() =>
-                      sendSuggestion('Enable the new Shopify US schema columns')
-                    }
-                    className="suggestion-chip"
-                  >
-                    Enable Shopify US columns
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="messages-list">
-                {messages.map((m, idx) => (
-                  <div key={idx} className={`chat-row ${m.role}`}>
-                    <div className={`chat-bubble ${m.role}`}>{m.content}</div>
-
-                    {/* Thought trace JSON-RPC visualization */}
-                    {m.role === 'assistant' &&
-                      m.trace &&
-                      m.trace.length > 0 && (
-                        <div className="trace-section glass-panel">
-                          <button
-                            onClick={() =>
-                              setExpandedTraceIndex(
-                                expandedTraceIndex === idx ? null : idx,
-                              )
-                            }
-                            className="trace-header-btn"
-                          >
-                            <Terminal size={12} />
-                            <span>
-                              AI thought trace ({m.trace.length} tool calls)
-                            </span>
-                            {expandedTraceIndex === idx ? (
-                              <ChevronUp size={12} />
-                            ) : (
-                              <ChevronDown size={12} />
-                            )}
-                          </button>
-
-                          {expandedTraceIndex === idx && (
-                            <div className="trace-details">
-                              {m.trace.map((t, tIdx) => (
-                                <div key={tIdx} className="trace-call-row">
-                                  <div className="trace-call-header">
-                                    <span className="trace-tool-name">
-                                      mcp::fivetran::{t.tool}()
-                                    </span>
-                                    <span
-                                      className={`trace-status ${t.status}`}
-                                    >
-                                      {t.status}
-                                    </span>
-                                  </div>
-                                  <div className="trace-call-body">
-                                    <p className="trace-sub">Arguments:</p>
-                                    <pre>
-                                      {JSON.stringify(t.arguments, null, 2)}
-                                    </pre>
-                                    {t.status === 'success' && t.result && (
-                                      <>
-                                        <p className="trace-sub">
-                                          Result Data:
-                                        </p>
-                                        <pre className="result-data">
-                                          {JSON.stringify(t.result, null, 2)}
-                                        </pre>
-                                      </>
-                                    )}
-                                    {t.status === 'error' && (
-                                      <p className="trace-err">
-                                        Error: {t.error}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                  {chatLoading && (
+                    <div className="chat-row assistant">
+                      <div className="chat-bubble model loading">
+                        <div className="loading-dots">
+                          <span></span>
+                          <span></span>
+                          <span></span>
                         </div>
-                      )}
-                  </div>
-                ))}
-
-                {chatLoading && (
-                  <div className="chat-row assistant">
-                    <div className="chat-bubble model loading">
-                      <div className="loading-dots">
-                        <span></span>
-                        <span></span>
-                        <span></span>
                       </div>
                     </div>
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-            )}
-          </div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+              )}
+            </div>
 
-          {/* Chat input */}
-          <form onSubmit={handleChatSubmit} className="chat-input-form">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask about revenue, product return rates, or connection config..."
-              className="chat-input glass-panel"
-              disabled={chatLoading}
-            />
-            <button
-              type="submit"
-              disabled={chatLoading || !chatInput.trim()}
-              className="primary-btn submit-btn"
-            >
-              <Send size={16} />
-            </button>
-          </form>
-        </section>
-      </main>
+            {/* Chat input */}
+            <form onSubmit={handleChatSubmit} className="chat-input-form">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ask about revenue, product return rates, or connection config..."
+                className="chat-input glass-panel"
+                disabled={chatLoading}
+              />
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="primary-btn submit-btn"
+              >
+                <Send size={16} />
+              </button>
+            </form>
+          </section>
+        </main>
       )}
 
       {/* Settings Modal */}
