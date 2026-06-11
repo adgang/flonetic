@@ -5,7 +5,10 @@ from typing import Any, Dict
 logger = logging.getLogger("flonetic.simulator")
 
 class FivetranSimulator:
-    def __init__(self):
+    def __init__(self, tenant_id: str = "northstar", tenant_name: str = "Northstar Outfitters"):
+        self.tenant_id = tenant_id
+        self.tenant_name = tenant_name
+
         # E-commerce storefront connections state
         self.quickstart_models = {
             "shopify_us": "NOT_PROVISIONED",
@@ -295,6 +298,15 @@ class FivetranSimulator:
             "data": {
                 "status": "PROVISIONED"
             }
+        }
+
+    def get_tenant_summary(self) -> Dict[str, Any]:
+        """Return tenant metadata used by the UI to prove workspace isolation."""
+        return {
+            "id": self.tenant_id,
+            "name": self.tenant_name,
+            "connection_count": len(self.connections),
+            "latest_activity_at": self.get_logs()[0]["timestamp"] if self.activity_logs else None,
         }
 
     def get_connection_schema_config(self, connection_id: str) -> Dict[str, Any]:

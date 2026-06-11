@@ -61,6 +61,37 @@
   gap: 16px;
 }
 
+.tenant-switcher {
+  display: grid;
+  grid-template-columns: auto 180px;
+  align-items: center;
+  gap: 3px 8px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.tenant-switcher select {
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--border-glass);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  padding: 7px 8px;
+  text-transform: none;
+}
+
+.tenant-switcher small {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: none;
+}
+
 .mode-toggle-group {
   background: rgba(0, 0, 0, 0.3);
   padding: 3px;

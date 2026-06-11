@@ -3,7 +3,7 @@ import json
 import logging
 import asyncio
 from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -28,19 +28,63 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-simulator = FivetranSimulator()
-state = {
-    "simulate": not (bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))),
-    "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
-    "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
-    "gemini_api_key": os.getenv("GEMINI_API_KEY", ""),
+DEFAULT_TENANT_ID = "northstar"
+
+
+def create_tenant_runtime(
+    tenant_id: str,
+    name: str,
+    segment: str,
+    simulate: Optional[bool] = None,
+) -> Dict[str, Any]:
+    has_live_credentials = bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))
+    return {
+        "id": tenant_id,
+        "name": name,
+        "segment": segment,
+        "simulate": not has_live_credentials if simulate is None else simulate,
+        "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
+        "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
+        "gemini_api_key": os.getenv("GEMINI_API_KEY", ""),
+        "simulator": FivetranSimulator(tenant_id=tenant_id, tenant_name=name),
+    }
+
+
+tenants: Dict[str, Dict[str, Any]] = {
+    "northstar": create_tenant_runtime(
+        "northstar",
+        "Northstar Outfitters",
+        "DTC apparel brand",
+    ),
+    "harbor": create_tenant_runtime(
+        "harbor",
+        "Harbor Home Goods",
+        "Home goods merchant",
+    ),
 }
 
-async def call_live_mcp_tool(tool_name: str, arguments: dict) -> dict:
+
+def tenant_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": runtime["id"],
+        "name": runtime["name"],
+        "segment": runtime["segment"],
+        "simulate": runtime["simulate"],
+        "has_credentials": bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"]),
+    }
+
+
+def resolve_tenant(tenant_id: Optional[str]) -> Dict[str, Any]:
+    resolved_id = tenant_id or DEFAULT_TENANT_ID
+    if resolved_id not in tenants:
+        raise HTTPException(status_code=404, detail=f"Tenant '{resolved_id}' not found")
+    return tenants[resolved_id]
+
+async def call_live_mcp_tool(runtime: Dict[str, Any], tool_name: str, arguments: dict) -> dict:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    if not state["fivetran_api_key"] or not state["fivetran_api_secret"]:
+    if not runtime["fivetran_api_key"] or not runtime["fivetran_api_secret"]:
         raise ValueError("Live Fivetran API credentials are missing. Set them in Settings.")
 
     current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -52,8 +96,8 @@ async def call_live_mcp_tool(tool_name: str, arguments: dict) -> dict:
         command=python_path,
         args=[server_path],
         env={
-            "FIVETRAN_API_KEY": state["fivetran_api_key"],
-            "FIVETRAN_API_SECRET": state["fivetran_api_secret"],
+            "FIVETRAN_API_KEY": runtime["fivetran_api_key"],
+            "FIVETRAN_API_SECRET": runtime["fivetran_api_secret"],
             "FIVETRAN_ALLOW_WRITES": "true",
         }
     )
@@ -87,10 +131,19 @@ class ChatPayload(BaseModel):
     message: str
     history: List[ChatMessage]
 
+@app.get("/api/tenants")
+async def list_tenants():
+    """List available tenant workspaces for the demo UI."""
+    return {"tenants": [tenant_public_view(runtime) for runtime in tenants.values()]}
+
+
 @app.get("/api/state")
-async def get_state():
+async def get_state(x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant")):
     """Retrieve current connections, mode, activity logs, and business KPIs."""
-    if state["simulate"]:
+    runtime = resolve_tenant(x_flonetic_tenant)
+    simulator = runtime["simulator"]
+
+    if runtime["simulate"]:
         connections = list(simulator.connections.values())
         logs = simulator.get_logs()
         kpis = {
@@ -100,6 +153,7 @@ async def get_state():
     else:
         try:
             res = await call_live_mcp_tool(
+                runtime,
                 "list_connections",
                 {"schema_file": "open-api-definitions/connections/list_connections.json"}
             )
@@ -117,36 +171,47 @@ async def get_state():
             kpis = {"revenue": {}, "returns": {}}
 
     return {
-        "simulate": state["simulate"],
-        "has_credentials": bool(state["fivetran_api_key"] and state["fivetran_api_secret"]),
+        "tenant": tenant_public_view(runtime),
+        "simulate": runtime["simulate"],
+        "has_credentials": bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"]),
         "connections": connections,
         "logs": logs,
         "kpis": kpis,
-        "quickstart_models": simulator.quickstart_models if state["simulate"] else {}
+        "quickstart_models": simulator.quickstart_models if runtime["simulate"] else {}
     }
 
 @app.post("/api/mode")
-async def toggle_mode(payload: ModePayload):
+async def toggle_mode(
+    payload: ModePayload,
+    x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant"),
+):
     """Toggle between simulation and live modes and update credentials."""
-    state["simulate"] = payload.simulate
+    runtime = resolve_tenant(x_flonetic_tenant)
+    runtime["simulate"] = payload.simulate
     
     if payload.fivetran_api_key is not None:
-        state["fivetran_api_key"] = payload.fivetran_api_key
+        runtime["fivetran_api_key"] = payload.fivetran_api_key
     if payload.fivetran_api_secret is not None:
-        state["fivetran_api_secret"] = payload.fivetran_api_secret
+        runtime["fivetran_api_secret"] = payload.fivetran_api_secret
     if payload.gemini_api_key is not None:
-        state["gemini_api_key"] = payload.gemini_api_key
+        runtime["gemini_api_key"] = payload.gemini_api_key
         
-    logger.info(f"Mode updated: Simulate={state['simulate']}")
-    return {"status": "ok", "simulate": state["simulate"]}
+    logger.info(f"Mode updated for tenant {runtime['id']}: Simulate={runtime['simulate']}")
+    return {"status": "ok", "tenant": tenant_public_view(runtime), "simulate": runtime["simulate"]}
 
 class ActionPayload(BaseModel):
     connection_id: str
 
 @app.post("/api/connect_card")
-async def generate_connect_card(payload: ActionPayload):
+async def generate_connect_card(
+    payload: ActionPayload,
+    x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant"),
+):
     """Generate a Fivetran Connect Card URL for onboarding."""
-    if state["simulate"]:
+    runtime = resolve_tenant(x_flonetic_tenant)
+    simulator = runtime["simulator"]
+
+    if runtime["simulate"]:
         res = simulator.generate_connect_card(payload.connection_id)
         return res
     else:
@@ -157,6 +222,7 @@ async def generate_connect_card(payload: ActionPayload):
         try:
             logger.info(f"Checking if live connection '{connection_id}' exists...")
             conns_res = await call_live_mcp_tool(
+                runtime,
                 "list_connections",
                 {"schema_file": "open-api-definitions/connections/list_connections.json"}
             )
@@ -172,6 +238,7 @@ async def generate_connect_card(payload: ActionPayload):
             try:
                 logger.info("Fetching Fivetran destination groups...")
                 groups_res = await call_live_mcp_tool(
+                    runtime,
                     "list_groups",
                     {"schema_file": "open-api-definitions/groups/list_all_groups.json"}
                 )
@@ -186,10 +253,11 @@ async def generate_connect_card(payload: ActionPayload):
                 try:
                     logger.info("Creating a new destination group 'Flonetic Analytics'...")
                     group_create_res = await call_live_mcp_tool(
+                        runtime,
                         "create_group",
                         {
                             "schema_file": "open-api-definitions/groups/create_group.json",
-                            "request_body": json.dumps({"name": "Flonetic Analytics"})
+                            "request_body": json.dumps({"name": f"{runtime['name']} Analytics"})
                         }
                     )
                     group_id = group_create_res.get("data", {}).get("id")
@@ -206,6 +274,7 @@ async def generate_connect_card(payload: ActionPayload):
             try:
                 logger.info(f"Creating live Fivetran connection '{connection_id}' for service '{service}'...")
                 conn_create_res = await call_live_mcp_tool(
+                    runtime,
                     "create_connection",
                     {
                         "schema_file": "open-api-definitions/connections/create_connection.json",
@@ -228,6 +297,7 @@ async def generate_connect_card(payload: ActionPayload):
         # 4. Generate the connect card
         logger.info(f"Generating Connect Card token for connection '{connection_id}'...")
         res = await call_live_mcp_tool(
+            runtime,
             "create_connect_card",
             {
                 "schema_file": "open-api-definitions/connections/connect_card.json",
@@ -238,9 +308,15 @@ async def generate_connect_card(payload: ActionPayload):
         return res
 
 @app.post("/api/provision_quickstarts")
-async def provision_quickstarts(payload: ActionPayload):
+async def provision_quickstarts(
+    payload: ActionPayload,
+    x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant"),
+):
     """Automatically deploy Fivetran Quickstart dbt models for a connection."""
-    if state["simulate"]:
+    runtime = resolve_tenant(x_flonetic_tenant)
+    simulator = runtime["simulator"]
+
+    if runtime["simulate"]:
         res = simulator.provision_quickstart_models(payload.connection_id)
         return res
     else:
@@ -248,6 +324,7 @@ async def provision_quickstarts(payload: ActionPayload):
         # Get connection details to find the service type
         try:
             conn_details = await call_live_mcp_tool(
+                runtime,
                 "get_connection_details",
                 {
                     "schema_file": "open-api-definitions/connections/connection_details.json",
@@ -262,6 +339,7 @@ async def provision_quickstarts(payload: ActionPayload):
         package_id = None
         try:
             packages_res = await call_live_mcp_tool(
+                runtime,
                 "list_transformation_package_metadata",
                 {"schema_file": "open-api-definitions/transformations/transformation_package_metadata_list.json"}
             )
@@ -280,6 +358,7 @@ async def provision_quickstarts(payload: ActionPayload):
 
         logger.info(f"Provisioning Quickstart transformation for package '{package_id}'...")
         res = await call_live_mcp_tool(
+            runtime,
             "create_transformation",
             {
                 "schema_file": "open-api-definitions/transformations/create_transformation.json",
@@ -293,9 +372,14 @@ async def provision_quickstarts(payload: ActionPayload):
         return res
 
 @app.post("/api/chat")
-async def chat_with_agent(payload: ChatPayload):
+async def chat_with_agent(
+    payload: ChatPayload,
+    x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant"),
+):
     """Processes user chat, delegates tool execution to MCP / simulator, and returns response + trace."""
-    gemini_key = state["gemini_api_key"] or os.getenv("GEMINI_API_KEY", "")
+    runtime = resolve_tenant(x_flonetic_tenant)
+    simulator = runtime["simulator"]
+    gemini_key = runtime["gemini_api_key"] or os.getenv("GEMINI_API_KEY", "")
     if not gemini_key:
         raise HTTPException(
             status_code=400,
@@ -313,10 +397,11 @@ async def chat_with_agent(payload: ChatPayload):
         trace_entry = {"tool": "list_connections", "arguments": {}, "status": "running"}
         trace.append(trace_entry)
         try:
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.list_connections()
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "list_connections",
                     {"schema_file": "open-api-definitions/connections/list_connections.json"}
                 )
@@ -334,10 +419,11 @@ async def chat_with_agent(payload: ChatPayload):
         trace_entry = {"tool": "get_connection_details", "arguments": args, "status": "running"}
         trace.append(trace_entry)
         try:
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.get_connection_details(connection_id)
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "get_connection_details",
                     {
                         "schema_file": "open-api-definitions/connections/connection_details.json",
@@ -385,10 +471,11 @@ async def chat_with_agent(payload: ChatPayload):
             if sync_frequency is not None:
                 body["sync_frequency"] = sync_frequency
 
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.modify_connection(connection_id, body)
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "modify_connection",
                     {
                         "schema_file": "open-api-definitions/connections/modify_connection.json",
@@ -410,10 +497,11 @@ async def chat_with_agent(payload: ChatPayload):
         trace_entry = {"tool": "sync_connection", "arguments": args, "status": "running"}
         trace.append(trace_entry)
         try:
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.sync_connection(connection_id)
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "sync_connection",
                     {
                         "schema_file": "open-api-definitions/connections/sync_connection.json",
@@ -435,10 +523,11 @@ async def chat_with_agent(payload: ChatPayload):
         trace_entry = {"tool": "get_connection_schema_config", "arguments": args, "status": "running"}
         trace.append(trace_entry)
         try:
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.get_connection_schema_config(connection_id)
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "get_connection_schema_config",
                     {
                         "schema_file": "open-api-definitions/connections/connection_schema_config.json",
@@ -485,10 +574,11 @@ async def chat_with_agent(payload: ChatPayload):
                 }
             }
 
-            if state["simulate"]:
+            if runtime["simulate"]:
                 res = simulator.modify_connection_schema_config(connection_id, body)
             else:
                 res = await call_live_mcp_tool(
+                    runtime,
                     "modify_connection_schema_config",
                     {
                         "schema_file": "open-api-definitions/connections/modify_connection_schema_config.json",
@@ -561,6 +651,8 @@ async def chat_with_agent(payload: ChatPayload):
 
     system_instruction = (
         "You are Flonetic, a premium Virtual CFO and data flow co-pilot for e-commerce store owners.\n"
+        f"You are currently operating inside the tenant workspace '{runtime['name']}' ({runtime['id']}).\n"
+        "Never mix data, credentials, connection state, or recommendations across tenant workspaces.\n"
         "Your mission is to help merchants track their net revenue, manage returns, fix pipeline errors, and sync data.\n\n"
         "GUIDELINES:\n"
         "1. When the user asks about revenue or store performance, use the get_revenue_metrics tool first to check sales and net revenue. Explain if EU revenue is missing due to a sync failure.\n"
@@ -585,7 +677,7 @@ async def chat_with_agent(payload: ChatPayload):
         agent_text = response.text or ""
         logger.info(f"Gemini output: {agent_text}")
 
-        updated_state = await get_state()
+        updated_state = await get_state(x_flonetic_tenant=runtime["id"])
 
         return {
             "response": agent_text,

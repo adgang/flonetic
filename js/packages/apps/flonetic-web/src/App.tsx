@@ -85,8 +85,19 @@ interface QuickstartModels {
   stripe_payments?: string;
 }
 
+interface Tenant {
+  id: string;
+  name: string;
+  segment: string;
+  simulate: boolean;
+  has_credentials: boolean;
+}
+
 export default function App() {
   // Application State
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [activeTenantId, setActiveTenantId] = useState<string>('northstar');
+  const [activeTenant, setActiveTenant] = useState<Tenant | null>(null);
   const [simulate, setSimulate] = useState<boolean>(true);
   const [hasCredentials, setHasCredentials] = useState<boolean>(false);
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -130,12 +141,34 @@ export default function App() {
   // Refs
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  const apiFetch = (url: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set('X-Flonetic-Tenant', activeTenantId);
+    return fetch(url, {
+      ...init,
+      headers,
+    });
+  };
+
+  const fetchTenants = async () => {
+    try {
+      const res = await fetch('/api/tenants');
+      if (res.ok) {
+        const data = await res.json();
+        setTenants(data.tenants || []);
+      }
+    } catch (e) {
+      console.error('Failed to fetch tenants', e);
+    }
+  };
+
   // Poll system state
   const fetchState = async () => {
     try {
-      const res = await fetch('/api/state');
+      const res = await apiFetch('/api/state');
       if (res.ok) {
         const data = await res.json();
+        setActiveTenant(data.tenant || null);
         setConnections(data.connections);
         setLogs(data.logs);
         setSimulate(data.simulate);
@@ -153,10 +186,22 @@ export default function App() {
   };
 
   useEffect(() => {
+    fetchTenants();
+  }, []);
+
+  useEffect(() => {
     fetchState();
     const interval = setInterval(fetchState, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [activeTenantId]);
+
+  useEffect(() => {
+    setMessages([]);
+    setSelectedConnectorId(null);
+    setOnboardingOpen(false);
+    setConnectCardUrl(null);
+    setOnboardingTarget(null);
+  }, [activeTenantId]);
 
   // Autoscroll chat
   useEffect(() => {
@@ -167,7 +212,7 @@ export default function App() {
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/mode', {
+      const res = await apiFetch('/api/mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -193,7 +238,7 @@ export default function App() {
   const toggleMode = async (simVal: boolean) => {
     setSimulate(simVal);
     try {
-      await fetch('/api/mode', {
+      await apiFetch('/api/mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ simulate: simVal }),
@@ -207,7 +252,7 @@ export default function App() {
   // Handle manual connector sync
   const triggerSync = async (connId: string) => {
     try {
-      const res = await fetch('/api/chat', {
+      const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -227,7 +272,7 @@ export default function App() {
   const handleConnectCard = async (connId: string) => {
     setOnboardingTarget(connId);
     try {
-      const res = await fetch('/api/connect_card', {
+      const res = await apiFetch('/api/connect_card', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ connection_id: connId }),
@@ -251,7 +296,7 @@ export default function App() {
     setProvisioningQuickstart(true);
     try {
       // Automatically provision Quickstart models post-onboarding
-      const res = await fetch('/api/provision_quickstarts', {
+      const res = await apiFetch('/api/provision_quickstarts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ connection_id: onboardingTarget }),
@@ -284,7 +329,7 @@ export default function App() {
     setMessages((prev) => [...prev, { role: 'user', content: userMsg }]);
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -357,6 +402,21 @@ export default function App() {
 
         {/* Global mode/status */}
         <div className="header-status">
+          <label className="tenant-switcher">
+            <span>Workspace</span>
+            <select
+              value={activeTenantId}
+              onChange={(event) => setActiveTenantId(event.target.value)}
+            >
+              {tenants.map((tenant) => (
+                <option key={tenant.id} value={tenant.id}>
+                  {tenant.name}
+                </option>
+              ))}
+            </select>
+            {activeTenant && <small>{activeTenant.segment}</small>}
+          </label>
+
           <div className="mode-toggle-group">
             <button
               onClick={() => toggleMode(true)}
