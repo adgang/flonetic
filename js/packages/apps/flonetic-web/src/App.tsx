@@ -416,6 +416,20 @@ export default function App() {
   const handleConnectCard = async (connId: string) => {
     setOnboardingTarget(connId);
     setOnboardingError(null);
+    const connectCardErrorMessage = (detail: unknown) => {
+      if (typeof detail === 'string') {
+        return detail;
+      }
+      if (
+        detail &&
+        typeof detail === 'object' &&
+        'message' in detail &&
+        typeof detail.message === 'string'
+      ) {
+        return detail.message;
+      }
+      return 'Fivetran could not create a Shopify authorization card.';
+    };
     try {
       const res = await apiFetch('/api/connect_card', {
         method: 'POST',
@@ -428,10 +442,7 @@ export default function App() {
         setOnboardingOpen(true);
       } else {
         const data = await res.json();
-        setOnboardingError(
-          data.detail ||
-            'Fivetran could not create a Shopify authorization card.',
-        );
+        setOnboardingError(connectCardErrorMessage(data.detail));
         setOnboardingOpen(true);
       }
     } catch (e) {
