@@ -2,18 +2,15 @@ from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
 
-from flonetic_server.routes.fivetran import ensure_live_connection
 from flonetic_server.schemas import SignupPayload
 from flonetic_server.tenants import (
     create_tenant_runtime,
-    delete_tenant_runtime,
     get_tenant_runtime,
     list_tenant_runtimes,
     owner_public_view,
     resolve_tenant,
     save_tenant_runtime,
     store_public_view,
-    tenant_persistence_enabled,
     tenant_exists,
     tenant_public_view,
 )
@@ -130,31 +127,7 @@ async def signup_owner(payload: SignupPayload):
             },
         ],
     )
-    persisted_before_group = False
-    if tenant_persistence_enabled():
-        runtime = save_tenant_runtime(runtime)
-        persisted_before_group = True
-
-    if not runtime["simulate"]:
-        try:
-            await ensure_live_connection(runtime, runtime["stores"][0]["connection_id"])
-        except HTTPException:
-            if persisted_before_group:
-                delete_tenant_runtime(tenant_id)
-            raise
-        except Exception as e:
-            if persisted_before_group:
-                delete_tenant_runtime(tenant_id)
-            raise HTTPException(
-                status_code=502,
-                detail={
-                    "code": "fivetran_connection_provisioning_failed",
-                    "message": f"Could not provision Fivetran connection for tenant '{tenant_id}': {e}",
-                    "tenant_id": tenant_id,
-                },
-            ) from e
-    if not persisted_before_group:
-        runtime = save_tenant_runtime(runtime)
+    runtime = save_tenant_runtime(runtime)
 
     return _build_owner_session(runtime, created=True)
 

@@ -9,7 +9,13 @@ from fastapi import APIRouter, Header, HTTPException
 from flonetic_server.fivetran_groups import ensure_tenant_group
 from flonetic_server.mcp_client import FivetranMCPError, call_live_mcp_tool
 from flonetic_server.schemas import ActionPayload
-from flonetic_server.tenants import find_store_by_connection_id, persist_store_connection_id, resolve_tenant
+from flonetic_server.tenants import (
+    find_store_by_connection_id,
+    persist_store_connection_id,
+    resolve_tenant,
+    store_public_view,
+    tenant_public_view,
+)
 
 
 logger = logging.getLogger("flonetic.server")
@@ -273,6 +279,29 @@ async def ensure_live_connection(runtime: dict, connection_id: str) -> str:
 
     persist_store_connection_id(runtime, desired_connection_id, fivetran_connection_id)
     return fivetran_connection_id
+
+
+@router.post("/api/setup_flowgent")
+async def setup_flowgent(
+    payload: ActionPayload,
+    x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant"),
+):
+    """Explicitly prepare the tenant's live data-flow source before authorization."""
+    runtime = resolve_tenant(x_flonetic_tenant)
+    if runtime["simulate"]:
+        return {
+            "status": "simulated",
+            "tenant": tenant_public_view(runtime),
+            "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
+        }
+
+    fivetran_connection_id = await ensure_live_connection(runtime, payload.connection_id)
+    return {
+        "status": "ready",
+        "fivetran_connection_id": fivetran_connection_id,
+        "tenant": tenant_public_view(runtime),
+        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
+    }
 
 
 def _build_quickstart_request_body(package_id: str, connection_id: str) -> dict:

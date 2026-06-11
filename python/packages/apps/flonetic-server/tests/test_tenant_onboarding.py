@@ -153,23 +153,55 @@ def test_tenant_store_lookup_is_scoped_to_resolved_runtime():
     assert exc_info.value.detail["connection_id"] == "shopify_tenant_b"
 
 
-def test_live_signup_calls_ensure_live_connection(monkeypatch):
+def test_live_signup_does_not_call_ensure_live_connection(monkeypatch):
     monkeypatch.setenv("FIVETRAN_API_KEY", "key")
     monkeypatch.setenv("FIVETRAN_API_SECRET", "secret")
-    calls = []
-
-    async def fake_ensure_live_connection(runtime, connection_id):
-        calls.append((runtime["id"], connection_id, runtime["simulate"]))
-        runtime["stores"][0]["fivetran_connection_id"] = "real_signup_connection"
-        return "real_signup_connection"
-
-    monkeypatch.setattr(owner, "ensure_live_connection", fake_ensure_live_connection)
 
     session = run_async(owner.signup_owner(signup_payload(business_name="Live Signup", shop_domain="live-signup.myshopify.com")))
 
     assert session["session"]["created"] is True
-    assert calls == [("live-signup", "shopify_live_signup", False)]
-    assert resolve_tenant("live-signup")["stores"][0]["fivetran_connection_id"] == "real_signup_connection"
+    assert "fivetran_connection_id" not in resolve_tenant("live-signup")["stores"][0]
+
+
+def test_setup_flowgent_calls_ensure_live_connection(monkeypatch):
+    runtime = create_tenant_runtime(
+        "setup-tenant",
+        "Setup Tenant",
+        "Shopify merchant",
+        "Owner",
+        "owner@example.com",
+        [
+            {
+                "id": "setup-tenant-primary",
+                "name": "Setup Tenant",
+                "service": "shopify",
+                "shop_domain": "setup-tenant.myshopify.com",
+                "connection_id": "shopify_setup_tenant",
+            }
+        ],
+        simulate=False,
+    )
+    tenants["setup-tenant"] = runtime
+    calls = []
+
+    async def fake_ensure_live_connection(current_runtime, connection_id):
+        calls.append((current_runtime["id"], connection_id))
+        current_runtime["stores"][0]["fivetran_connection_id"] = "real_setup_connection"
+        return "real_setup_connection"
+
+    monkeypatch.setattr(fivetran, "ensure_live_connection", fake_ensure_live_connection)
+
+    response = run_async(
+        fivetran.setup_flowgent(
+            ActionPayload(connection_id="shopify_setup_tenant"),
+            "setup-tenant",
+        )
+    )
+
+    assert calls == [("setup-tenant", "shopify_setup_tenant")]
+    assert response["status"] == "ready"
+    assert response["fivetran_connection_id"] == "real_setup_connection"
+    assert response["stores"][0]["fivetran_connection_id"] == "real_setup_connection"
 
 
 def test_ensure_live_connection_persists_returned_fivetran_connection_id(monkeypatch):

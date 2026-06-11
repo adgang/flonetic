@@ -160,6 +160,9 @@ export default function App() {
   const [onboardingTarget, setOnboardingTarget] = useState<string | null>(null);
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
   const [onboardingLoading, setOnboardingLoading] = useState<boolean>(false);
+  const [setupLoadingTarget, setSetupLoadingTarget] = useState<string | null>(
+    null,
+  );
   const [provisioningQuickstart, setProvisioningQuickstart] =
     useState<boolean>(false);
   const [fivetranKey, setFivetranKey] = useState<string>('');
@@ -419,6 +422,53 @@ export default function App() {
     }
   };
 
+  const flowgentSetupErrorMessage = (detail: unknown) => {
+    if (typeof detail === 'string') {
+      return detail;
+    }
+    if (
+      detail &&
+      typeof detail === 'object' &&
+      'message' in detail &&
+      typeof detail.message === 'string'
+    ) {
+      return detail.message;
+    }
+    return 'Flowgent could not prepare the live data-flow source.';
+  };
+
+  const handleSetupFlowgent = async (connId: string) => {
+    setSetupLoadingTarget(connId);
+    setOnboardingTarget(connId);
+    setOnboardingError(null);
+    setConnectCardUrl(null);
+    try {
+      const res = await apiFetch('/api/setup_flowgent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connection_id: connId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOnboardingError(flowgentSetupErrorMessage(data.detail));
+        setOnboardingOpen(true);
+        return;
+      }
+      setOwnedStores(data.stores || []);
+      setActiveTenant(data.tenant || activeTenant);
+      await fetchTenants();
+      await fetchState();
+    } catch (e) {
+      console.error(e);
+      setOnboardingError(
+        'Could not reach the Flonetic backend. Ensure the API server is running with `uv run -m flonetic_server.main`.',
+      );
+      setOnboardingOpen(true);
+    } finally {
+      setSetupLoadingTarget(null);
+    }
+  };
+
   // Handle Connect Card Flow
   const handleConnectCard = async (connId: string) => {
     setOnboardingTarget(connId);
@@ -622,7 +672,7 @@ export default function App() {
         statusLabel: 'API credentials configured',
         statusClass: 'info',
         metaLabel: 'Create source to continue',
-        actionLabel: 'Create Shopify source',
+        actionLabel: 'Setup Flowgent',
         actionClass: 'primary-btn store-action',
       };
     }
@@ -630,7 +680,7 @@ export default function App() {
       statusLabel: 'Not configured',
       statusClass: 'danger',
       metaLabel: 'Add Fivetran API credentials in settings',
-      actionLabel: 'Open setup',
+      actionLabel: 'Setup Flowgent',
       actionClass: 'primary-btn store-action',
     };
   };
@@ -920,12 +970,24 @@ export default function App() {
                             <span>{storeState.metaLabel}</span>
                           </div>
                           <button
-                            onClick={() =>
-                              handleConnectCard(store.connection_id)
+                            onClick={() => {
+                              if (
+                                isSimulationMode ||
+                                store.fivetran_connection_id
+                              ) {
+                                handleConnectCard(store.connection_id);
+                                return;
+                              }
+                              handleSetupFlowgent(store.connection_id);
+                            }}
+                            disabled={
+                              setupLoadingTarget === store.connection_id
                             }
                             className={storeState.actionClass}
                           >
-                            {storeState.actionLabel}
+                            {setupLoadingTarget === store.connection_id
+                              ? 'Setting up...'
+                              : storeState.actionLabel}
                           </button>
                         </div>
                       );
