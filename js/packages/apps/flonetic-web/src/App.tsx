@@ -181,12 +181,11 @@ export default function App() {
         if (!match) return max;
         return Math.max(max, Number(match[1]));
       }, 0) + 1;
-    const tenantId = `store_${nextStoreNumber}`;
     const displayName = `Store${nextStoreNumber}`;
 
     return {
       owner_name: `${displayName} Owner`,
-      owner_email: `owner@${tenantId}.com`,
+      owner_email: `owner@${displayName.toLowerCase()}.com`,
       business_name: displayName,
       shop_domain: 'yesbero.myshopify.com',
     };
