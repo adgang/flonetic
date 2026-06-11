@@ -874,7 +874,7 @@ export default function App() {
                   </div>
 
                   <div className="kpi-card glass-panel">
-                    <span className="kpi-lbl">Shopify US Gross</span>
+                    <span className="kpi-lbl">Shopify Source A Gross</span>
                     <span className="kpi-val text-success">
                       ${kpis.revenue.shopify_us_sales?.toLocaleString()}
                     </span>
@@ -884,7 +884,7 @@ export default function App() {
                   </div>
 
                   <div className="kpi-card glass-panel">
-                    <span className="kpi-lbl">Shopify EU Gross</span>
+                    <span className="kpi-lbl">Shopify Source B Gross</span>
                     {kpis.revenue.is_eu_syncing ? (
                       <span className="kpi-val text-success">
                         ${kpis.revenue.shopify_eu_sales?.toLocaleString()}
@@ -976,7 +976,7 @@ export default function App() {
                       <div className="store-status-list">
                         <div className="store-status-card glass-panel success">
                           <div className="store-card-info">
-                            <h4>Shopify US Storefront</h4>
+                            <h4>Shopify Storefront</h4>
                             <p className="sub">
                               Synced schema. Config: shopify-us-store
                             </p>
@@ -990,7 +990,7 @@ export default function App() {
                           className={`store-status-card glass-panel ${kpis.revenue.is_eu_syncing ? 'success' : 'danger'}`}
                         >
                           <div className="store-card-info">
-                            <h4>Shopify EU Storefront</h4>
+                            <h4>Additional Shopify Storefront</h4>
                             <p className="sub">
                               {kpis.revenue.is_eu_syncing
                                 ? 'Sync active.'
@@ -1072,7 +1072,7 @@ export default function App() {
                   <Sparkles size={16} className="text-primary" />
                   <p>
                     {isSimulationMode
-                      ? 'Virtual CFO Note: Shopify EU is currently disconnected, leaving your net sales calculations incomplete. Ask the AI Co-pilot: "Fix the Shopify EU credentials" to re-authorize the sync and update the business cockpit charts.'
+                      ? 'Virtual CFO Note: One storefront is currently disconnected, leaving your net sales calculations incomplete. Ask the AI Co-pilot: "Fix the storefront credentials" to re-authorize the sync and update the business cockpit charts.'
                       : 'Live Mode Note: connector health and sync state are shown from the live platform. Ask the AI Co-pilot to inspect live sync status, schema drift, or failed connector setup tests.'}
                   </p>
                 </div>
@@ -1335,11 +1335,11 @@ export default function App() {
                           </div>
                         )}
 
-                      {/* Schema Drift details (Shopify US column drift) */}
+                      {/* Schema Drift details for the selected Shopify connection */}
                       {selectedConnector.id === 'shopify_us' && (
                         <div className="drift-section">
                           <span className="lbl">
-                            Shopify US Schema Config & Drift Warning
+                            Shopify Schema Config & Drift Warning
                           </span>
                           <div className="schema-view glass-panel">
                             <div className="schema-table-header">
@@ -1406,9 +1406,7 @@ export default function App() {
                             <div className="schema-footer">
                               <p className="sub text-warning">
                                 💡 Command the agent:{' '}
-                                <i>
-                                  "Enable the new Shopify US schema columns"
-                                </i>{' '}
+                                <i>"Enable the new Shopify schema columns"</i>{' '}
                                 to add these columns to the sync configuration.
                               </p>
                             </div>
@@ -1495,22 +1493,20 @@ export default function App() {
                     <button
                       onClick={() =>
                         sendSuggestion(
-                          'Fix the Shopify EU pipeline credentials',
+                          'Fix the storefront pipeline credentials',
                         )
                       }
                       className="suggestion-chip"
                     >
-                      Fix Shopify EU credentials
+                      Fix storefront credentials
                     </button>
                     <button
                       onClick={() =>
-                        sendSuggestion(
-                          'Enable the new Shopify US schema columns',
-                        )
+                        sendSuggestion('Enable the new Shopify schema columns')
                       }
                       className="suggestion-chip"
                     >
-                      Enable Shopify US columns
+                      Enable Shopify schema columns
                     </button>
                   </div>
                 </div>
