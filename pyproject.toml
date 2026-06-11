@@ -15,4 +15,6 @@ members = ["python/packages/apps/*", "python/packages/libs/*"]
 flonetic-server = { workspace = true }
 
 [dependency-groups]
-dev = []
+dev = [
+    "pytest>=8.0.0",
+]
