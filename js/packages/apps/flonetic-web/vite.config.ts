@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
       allowedHosts: ['localhost', '127.0.0.1', 'flonetic.app', 'flonetic.local'],
       proxy: {
         '/api': {
-          target: env.FLONETIC_API_PROXY_TARGET || 'http://127.0.0.1:8011',
+          target: env.FLONETIC_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
       },
