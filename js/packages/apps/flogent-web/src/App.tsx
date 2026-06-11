@@ -64,6 +64,13 @@ interface KPIs {
   }>;
 }
 
+interface QuickstartModels {
+  shopify_us?: string;
+  shopify_eu?: string;
+  stripe_payments?: string;
+}
+
+
 export default function App() {
   // Application State
   const [simulate, setSimulate] = useState<boolean>(true);
@@ -74,12 +81,17 @@ export default function App() {
     revenue: { shopify_us_sales: 0, shopify_eu_sales: 0, stripe_refunds: 0, net_revenue: 0, is_eu_syncing: false },
     returns: {}
   });
+  const [quickstarts, setQuickstarts] = useState<QuickstartModels>({});
   
   const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'cockpit' | 'pipeline'>('cockpit');
   
   // Settings Overlay State
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
+  const [connectCardUrl, setConnectCardUrl] = useState<string | null>(null);
+  const [onboardingTarget, setOnboardingTarget] = useState<string | null>(null);
+  const [provisioningQuickstart, setProvisioningQuickstart] = useState<boolean>(false);
   const [fivetranKey, setFivetranKey] = useState<string>('');
   const [fivetranSecret, setFivetranSecret] = useState<string>('');
   const [geminiKey, setGeminiKey] = useState<string>('');
@@ -105,6 +117,9 @@ export default function App() {
         setHasCredentials(data.has_credentials);
         if (data.kpis) {
           setKpis(data.kpis);
+        }
+        if (data.quickstart_models) {
+          setQuickstarts(data.quickstart_models);
         }
       }
     } catch (e) {
@@ -183,6 +198,50 @@ export default function App() {
     }
   };
 
+  // Handle Connect Card Flow
+  const handleConnectCard = async (connId: string) => {
+    setOnboardingTarget(connId);
+    try {
+      const res = await fetch('/api/connect_card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connection_id: connId })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setConnectCardUrl(data.data.uri);
+        setOnboardingOpen(true);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Handle Connect Card Success & Quickstart Provisioning
+  const finishOnboarding = async () => {
+    setOnboardingOpen(false);
+    setConnectCardUrl(null);
+    if (!onboardingTarget) return;
+
+    setProvisioningQuickstart(true);
+    try {
+      // Automatically provision Quickstart models post-onboarding
+      const res = await fetch('/api/provision_quickstarts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connection_id: onboardingTarget })
+      });
+      if (res.ok) {
+        fetchState();
+      }
+    } catch (e) {
+      console.error("Failed to provision quickstarts", e);
+    } finally {
+      setProvisioningQuickstart(false);
+      setOnboardingTarget(null);
+    }
+  };
+
   // Handle Chat Submit
   const handleChatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,7 +292,7 @@ export default function App() {
     } catch (err) {
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `⚠️ Error: Could not connect to FastAPI server. Run uv run -m flogent_server.main.`
+        content: `⚠️ Error: Could not connect to FastAPI server. Run uv run -m flonetic_server.main.`
       }]);
     } finally {
       setChatLoading(false);
@@ -255,7 +314,7 @@ export default function App() {
             <Database className="logo-icon" />
           </div>
           <div>
-            <h1>Flogent</h1>
+            <h1>Flonetic</h1>
             <p className="tagline">E-Commerce CFO & Pipeline Co-pilot</p>
           </div>
         </div>
@@ -409,7 +468,7 @@ export default function App() {
                       {kpis.revenue.is_eu_syncing ? (
                         <span className="status-indicator success">Connected</span>
                       ) : (
-                        <button onClick={() => sendSuggestion('Fix the Shopify EU pipeline credentials')} className="reconnect-btn">
+                        <button onClick={() => handleConnectCard('shopify_eu')} className="reconnect-btn button-pulse">
                           Reconnect
                         </button>
                       )}
@@ -521,6 +580,21 @@ export default function App() {
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Fivetran Quickstart Deployments */}
+                  <h3 className="mt-4">Fivetran dbt Quickstarts</h3>
+                  <div className="quickstart-list">
+                    {Object.entries(quickstarts).map(([connId, status]) => (
+                      <div key={connId} className="quickstart-card glass-panel">
+                        <div className="card-top">
+                          <span>📦 {connId} package</span>
+                          <span className={`status-indicator ${status === 'PROVISIONED' ? 'success' : 'info'}`}>
+                            {status === 'PROVISIONED' ? 'Deployed' : provisioningQuickstart && onboardingTarget === connId ? 'Deploying...' : 'Pending'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -690,7 +764,7 @@ export default function App() {
             {messages.length === 0 ? (
               <div className="chat-empty">
                 <Sparkles className="chat-welcome-icon" />
-                <h3>Chat with Flogent</h3>
+                 <h3>Chat with Flonetic</h3>
                 <p>Interact with your data pipelines and get revenue and product return analytics using natural language.</p>
                 
                 <span className="suggestion-title">Suggested Prompts:</span>
@@ -844,6 +918,36 @@ export default function App() {
                 </button>
               </div>
             </form>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Fivetran Connect Card Onboarding Modal */}
+      {onboardingOpen && (
+        <div className="modal-overlay">
+          <div className="modal-content connect-card-modal glass-panel">
+            <div className="modal-header">
+              <h2>Secure Connection via Fivetran</h2>
+            </div>
+            
+            <div className="connect-card-body">
+              <p>Please authorize Flonetic to access your {onboardingTarget} data. We do not store your credentials.</p>
+              
+              <div className="iframe-mock">
+                <div className="iframe-header">
+                  <ShieldCheck size={16} className="text-success" />
+                  <span>https://fivetran.com/connect-card</span>
+                </div>
+                <div className="iframe-content">
+                  <Database size={48} className="hub-glow-icon mb-4" />
+                  <h3>Authorize {onboardingTarget}</h3>
+                  <button onClick={finishOnboarding} className="primary-btn button-pulse mt-4">
+                    Simulate: Grant Access
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

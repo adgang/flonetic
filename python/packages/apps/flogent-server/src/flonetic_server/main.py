@@ -11,14 +11,14 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from flogent_server.simulator import FivetranSimulator
+from flonetic_server.simulator import FivetranSimulator
 
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("flogent.server")
+logger = logging.getLogger("flonetic.server")
 
-app = FastAPI(title="Flogent Agent Server")
+app = FastAPI(title="Flonetic Agent Server")
 
 app.add_middleware(
     CORSMiddleware,
@@ -44,9 +44,9 @@ async def call_live_mcp_tool(tool_name: str, arguments: dict) -> dict:
         raise ValueError("Live Fivetran API credentials are missing. Set them in Settings.")
 
     current_dir = os.path.dirname(os.path.abspath(__file__))
-    flogent_root = os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "..", ".."))
-    python_path = os.path.join(flogent_root, ".venv", "bin", "python")
-    server_path = os.path.join(flogent_root, "python", "packages", "libs", "fivetran-mcp", "server.py")
+    flonetic_root = os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "..", ".."))
+    python_path = os.path.join(flonetic_root, ".venv", "bin", "python")
+    server_path = os.path.join(flonetic_root, "python", "packages", "libs", "fivetran-mcp", "server.py")
 
     server_params = StdioServerParameters(
         command=python_path,
@@ -121,7 +121,8 @@ async def get_state():
         "has_credentials": bool(state["fivetran_api_key"] and state["fivetran_api_secret"]),
         "connections": connections,
         "logs": logs,
-        "kpis": kpis
+        "kpis": kpis,
+        "quickstart_models": simulator.quickstart_models if state["simulate"] else {}
     }
 
 @app.post("/api/mode")
@@ -138,6 +139,48 @@ async def toggle_mode(payload: ModePayload):
         
     logger.info(f"Mode updated: Simulate={state['simulate']}")
     return {"status": "ok", "simulate": state["simulate"]}
+
+class ActionPayload(BaseModel):
+    connection_id: str
+
+@app.post("/api/connect_card")
+async def generate_connect_card(payload: ActionPayload):
+    """Generate a Fivetran Connect Card URL for onboarding."""
+    if state["simulate"]:
+        res = simulator.generate_connect_card(payload.connection_id)
+        return res
+    else:
+        # In live mode, we'd call the MCP tool: create_connect_card
+        res = await call_live_mcp_tool(
+            "create_connect_card",
+            {
+                "schema_file": "open-api-definitions/connections/create_connect_card.json",
+                "connection_id": payload.connection_id,
+                "request_body": "{}"
+            }
+        )
+        return res
+
+@app.post("/api/provision_quickstarts")
+async def provision_quickstarts(payload: ActionPayload):
+    """Automatically deploy Fivetran Quickstart dbt models for a connection."""
+    if state["simulate"]:
+        res = simulator.provision_quickstart_models(payload.connection_id)
+        return res
+    else:
+        # In live mode, we'd call create_transformation MCP tool using the appropriate package_id
+        res = await call_live_mcp_tool(
+            "create_transformation",
+            {
+                "schema_file": "open-api-definitions/transformations/create_transformation.json",
+                "request_body": json.dumps({
+                    "type": "QUICKSTART",
+                    "package_id": "shopify_package_id", # Simulated package ID
+                    "connection_id": payload.connection_id
+                })
+            }
+        )
+        return res
 
 @app.post("/api/chat")
 async def chat_with_agent(payload: ChatPayload):
@@ -407,7 +450,7 @@ async def chat_with_agent(payload: ChatPayload):
     )
 
     system_instruction = (
-        "You are Flogent, a premium Virtual CFO and data flow co-pilot for e-commerce store owners.\n"
+        "You are Flonetic, a premium Virtual CFO and data flow co-pilot for e-commerce store owners.\n"
         "Your mission is to help merchants track their net revenue, manage returns, fix pipeline errors, and sync data.\n\n"
         "GUIDELINES:\n"
         "1. When the user asks about revenue or store performance, use the get_revenue_metrics tool first to check sales and net revenue. Explain if EU revenue is missing due to a sync failure.\n"

@@ -2,11 +2,17 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict
 
-logger = logging.getLogger("flogent.simulator")
+logger = logging.getLogger("flonetic.simulator")
 
 class FivetranSimulator:
     def __init__(self):
         # E-commerce storefront connections state
+        self.quickstart_models = {
+            "shopify_us": "NOT_PROVISIONED",
+            "shopify_eu": "NOT_PROVISIONED",
+            "stripe_payments": "NOT_PROVISIONED"
+        }
+        
         self.connections = {
             "shopify_us": {
                 "id": "shopify_us",
@@ -248,6 +254,47 @@ class FivetranSimulator:
             "code": "Success",
             "message": "Sync triggered successfully",
             "data": conn
+        }
+
+    def generate_connect_card(self, connection_id: str) -> Dict[str, Any]:
+        """Simulate generate_connect_card MCP tool."""
+        if connection_id not in self.connections:
+            return {"code": "NotFound", "message": f"Connection '{connection_id}' not found"}
+        
+        now_str = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        self.activity_logs.append({
+            "timestamp": now_str,
+            "connector_id": connection_id,
+            "message": f"Connect Card generated for {connection_id}."
+        })
+        
+        return {
+            "code": "Success",
+            "data": {
+                "connect_card_token": f"fvt_token_{connection_id}_12345",
+                "uri": f"https://fivetran.com/connect-card/setup?token=fvt_token_{connection_id}_12345"
+            }
+        }
+
+    def provision_quickstart_models(self, connection_id: str) -> Dict[str, Any]:
+        """Simulate creating quickstart dbt models via MCP tool."""
+        if connection_id not in self.connections:
+            return {"code": "NotFound", "message": f"Connection '{connection_id}' not found"}
+        
+        self.quickstart_models[connection_id] = "PROVISIONED"
+        now_str = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        self.activity_logs.append({
+            "timestamp": now_str,
+            "connector_id": connection_id,
+            "message": f"Fivetran Quickstart dbt package deployed automatically for {connection_id}."
+        })
+        
+        return {
+            "code": "Success",
+            "message": f"Quickstart provisioned for {connection_id}",
+            "data": {
+                "status": "PROVISIONED"
+            }
         }
 
     def get_connection_schema_config(self, connection_id: str) -> Dict[str, Any]:

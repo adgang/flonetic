@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "flogent-server"
+name = "flonetic-server"
 version = "0.1.0"
-description = "Flogent Python backend agent server"
+description = "Flonetic Python backend agent server"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110.0",
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-flogent-server = "flogent_server.main:main"
+flonetic-server = "flonetic_server.main:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/flogent_server"]
+packages = ["src/flonetic_server"]

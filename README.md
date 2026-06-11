@@ -1,11 +1,11 @@
-# Flogent: AI Data Pipeline Co-pilot
+# Flonetic: AI Data Pipeline Co-pilot
 
-Flogent is an intelligent pipeline co-pilot and data flow orchestrator powered by Gemini and the Fivetran Model Context Protocol (MCP). It helps data engineers and operations teams manage, troubleshoot, and sync their ELT connectors using natural language.
+Flonetic is an intelligent pipeline co-pilot and data flow orchestrator powered by Gemini and the Fivetran Model Context Protocol (MCP). It helps data engineers and operations teams manage, troubleshoot, and sync their ELT connectors using natural language.
 
 ## Architecture
 
-- **Backend (`python/packages/apps/flogent-server`):** FastAPI app that implements the Gemini agent loop (`google-genai` SDK), executes MCP tools, and runs an in-memory simulation of Fivetran pipelines.
-- **Frontend (`js/packages/apps/flogent-web`):** A React + Vite web dashboard displaying a glassmorphic visual data pipeline map alongside an interactive chat interface.
+- **Backend (`python/packages/apps/flonetic-server`):** FastAPI app that implements the Gemini agent loop (`google-genai` SDK), executes MCP tools, and runs an in-memory simulation of Fivetran pipelines.
+- **Frontend (`js/packages/apps/flonetic-web`):** A React + Vite web dashboard displaying a glassmorphic visual data pipeline map alongside an interactive chat interface.
 - **Fivetran MCP Server (`python/packages/libs/fivetran-mcp`):** Cloned official Fivetran MCP server that enables Gemini to inspect and manage connectors via standard stdio JSON-RPC.
 
 ---
@@ -34,7 +34,7 @@ Run the Python API server:
 
 ```bash
 # In the flogent/ directory:
-uv run -m flogent_server.main
+uv run -m flonetic_server.main
 ```
 
 The server will start on `http://127.0.0.1:8000`.
@@ -45,7 +45,7 @@ Start the Vite development server:
 
 ```bash
 # In the flogent/ directory:
-pnpm --filter flogent-web dev
+pnpm --filter flonetic-web dev
 ```
 
 Open `http://localhost:5173` in your browser.
@@ -54,7 +54,7 @@ Open `http://localhost:5173` in your browser.
 
 ## Interactive Demo Features
 
-By default, Flogent starts in **Simulation Mode** (which requires zero setup/credentials) representing a realistic pipeline layout:
+By default, Flonetic starts in **Simulation Mode** (which requires zero setup/credentials) representing a realistic pipeline layout:
 
 1. **Salesforce Connector (FAILED):** Explains OAuth credentials expired. Type _"Fix the Salesforce credentials"_ in the chat to repair it.
 2. **Shopify Connector (WARNING):** Warns about 3 new schema columns. Select Shopify to view details and type _"Enable the new Shopify columns"_ to apply schema changes.

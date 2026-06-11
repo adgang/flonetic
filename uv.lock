@@ -5,8 +5,8 @@ requires-python = ">=3.11"
 [manifest]
 members = [
     "fivetran-mcp",
-    "flogent",
-    "flogent-server",
+    "flonetic",
+    "flonetic-server",
 ]
 
 [[package]]
@@ -340,7 +340,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "flogent"
+name = "flonetic"
 version = "0.1.0"
 source = { virtual = "." }
 
@@ -350,7 +350,7 @@ source = { virtual = "." }
 dev = []
 
 [[package]]
-name = "flogent-server"
+name = "flonetic-server"
 version = "0.1.0"
 source = { editable = "python/packages/apps/flogent-server" }
 dependencies = [

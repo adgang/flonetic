@@ -2,7 +2,7 @@
 
 ## Goal
 
-The selected product name is Flogent.
+The selected product name is Flonetic.
 
 The selected product direction is a data flow agent.
 
@@ -48,13 +48,13 @@ Keep root configuration minimal until the first concrete use case is selected.
 
 ## Naming
 
-Use `Flogent` as the product name.
+Use `Flonetic` as the product name.
 
-Use `flogent` for package, project, and repository identifiers.
+Use `flonetic` for package, project, and repository identifiers.
 
 ## Product Direction
 
-Flogent is a data flow agent.
+Flonetic is a data flow agent.
 
 The core idea is that a user can describe where data should go, and the agent helps plan, inspect, move, validate, or explain that movement.
 

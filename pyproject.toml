@@ -1,5 +1,5 @@
 [project]
-name = "flogent"
+name = "flonetic"
 version = "0.1.0"
 description = "Data flow agent"
 readme = "README.md"
