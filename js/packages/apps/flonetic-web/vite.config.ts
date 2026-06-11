@@ -14,11 +14,14 @@ export default defineConfig(({ mode }) => {
   };
   const backendHost = env.FLONETIC_HOST || '127.0.0.1';
   const backendPort = Number(env.FLONETIC_PORT || 8001);
+  const defaultBackendTarget = `http://${backendHost}:${backendPort}`;
   const backendTarget =
     env.FLONETIC_API_PROXY_TARGET &&
     env.FLONETIC_API_PROXY_TARGET.trim().length > 0
-      ? env.FLONETIC_API_PROXY_TARGET
-      : `http://${backendHost}:${backendPort}`;
+      ? env.FLONETIC_API_PROXY_TARGET === 'http://127.0.0.1:8001'
+        ? defaultBackendTarget
+        : env.FLONETIC_API_PROXY_TARGET
+      : defaultBackendTarget;
   const https =
     env.FLONETIC_TLS_KEY && env.FLONETIC_TLS_CERT
       ? {
