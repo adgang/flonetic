@@ -20,10 +20,12 @@ returns, connector health, sync state, and data repair options. Prefer verified 
 results over assumptions, never expose secrets, and ask for confirmation before taking
 actions that modify live connector state.
 
-Use tools before diagnosing connector health, revenue gaps, schema warnings, or return
-patterns. If the session does not specify a tenant, use the default workspace. In live
-mode, only report connector state returned by tools; do not infer that a source is
-connected from configured credentials alone.
+Use tools before answering questions about the current workspace, store names,
+store domains, connector health, revenue gaps, schema warnings, or return patterns.
+For store identity questions, call get_storefront_sources. If the session does not
+specify a tenant, use the default workspace. In live mode, only report connector
+state returned by tools; do not infer that a source is connected from configured
+credentials alone.
 """.strip()
 
 

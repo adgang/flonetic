@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DB_URL="${FLONETIC_APP_DATABASE_URL:-postgresql://flonetic_admin:flonetic_password@127.0.0.1:5433/flonetic_app?sslmode=require}"
-WAREHOUSE_DB_URL="${FLONETIC_WAREHOUSE_DATABASE_URL:-postgresql://flonetic_admin:flonetic_password@127.0.0.1:5433/flonetic_warehouse?sslmode=require}"
+APP_DB_URL="${FLONETIC_APP_DATABASE_URL:-postgresql://flonetic_admin:flonetic_password@127.0.0.1:5433/flonetic_app?sslmode=prefer}"
+WAREHOUSE_DB_URL="${FLONETIC_WAREHOUSE_DATABASE_URL:-postgresql://flonetic_admin:flonetic_password@127.0.0.1:5433/flonetic_warehouse?sslmode=prefer}"
 
 case "${1:-all}" in
   app)
-    psql "$APP_DB_URL" -c "select current_database(), current_user;"
+    uv run python -m flonetic_server.db_probe app
+    ;;
+  login-app)
+    psql "$APP_DB_URL"
     ;;
   tenants)
-    psql "$APP_DB_URL" -c "select table_id, tenant_id, name, fivetran_group_id from app_state.tenants order by table_id;"
+    uv run python -m flonetic_server.db_probe tenants
     ;;
   warehouse)
-    psql "$WAREHOUSE_DB_URL" -c "select current_database(), current_user;"
+    uv run python -m flonetic_server.db_probe warehouse
+    ;;
+  login-warehouse)
+    psql "$WAREHOUSE_DB_URL"
     ;;
   warehouse-schemas)
-    psql "$WAREHOUSE_DB_URL" -c "select schema_name from information_schema.schemata where schema_name in ('fivetran_raw', 'dbt_analytics') order by schema_name;"
+    uv run python -m flonetic_server.db_probe warehouse-schemas
     ;;
   all)
-    "$0" app
-    "$0" tenants
-    "$0" warehouse
-    "$0" warehouse-schemas
+    uv run python -m flonetic_server.db_probe all
     ;;
   *)
-    echo "Usage: $0 {all|app|tenants|warehouse|warehouse-schemas}" >&2
+    echo "Usage: $0 {all|app|login-app|tenants|warehouse|login-warehouse|warehouse-schemas}" >&2
     exit 2
     ;;
 esac
