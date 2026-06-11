@@ -157,6 +157,130 @@
   height: 14px;
 }
 
+.connection-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login-shell {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.owner-login-panel {
+  width: min(520px, 100%);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.login-mark {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--color-primary-glow);
+  color: var(--color-primary);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+.section-eyebrow {
+  color: var(--color-info);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-copy h2 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.login-copy p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.login-context {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.login-context div {
+  padding: 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.context-label {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.owner-login-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.signup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.signup-divider {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.signup-divider::before,
+.signup-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-glass);
+}
+
+.signup-divider span {
+  padding: 0 10px;
+}
+
+.signup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.signup-btn {
+  width: 100%;
+  justify-content: center;
+}
+
 /* Main Layout Grid */
 .main-content {
   flex: 1;
@@ -239,6 +363,110 @@
   gap: 16px;
   height: 100%;
   overflow-y: auto;
+}
+
+.owned-stores-panel {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 0.85fr 1.4fr;
+  gap: 16px;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.owned-stores-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: center;
+}
+
+.owned-stores-summary h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.owned-stores-summary p {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.owned-store-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.owned-store-card {
+  padding: 12px;
+  border: 1px solid var(--border-glass);
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.owned-store-card.success {
+  border-left-color: var(--color-success);
+}
+
+.owned-store-card.danger {
+  border-left-color: var(--color-danger);
+}
+
+.owned-store-topline,
+.owned-store-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.owned-store-topline {
+  color: var(--color-primary);
+}
+
+.owned-store-card h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.owned-store-card p,
+.owned-store-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.mini-status {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.mini-status.success {
+  color: var(--color-success);
+}
+
+.mini-status.danger {
+  color: var(--color-danger);
+}
+
+.store-action {
+  margin-top: auto;
+  justify-content: center;
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .owned-stores-panel,
+  .login-context,
+  .signup-grid,
+  .owned-store-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kpi-row {
@@ -1299,4 +1527,21 @@
 .connect-card-link:hover {
   border-color: rgba(6, 182, 212, 0.52);
   background: rgba(6, 182, 212, 0.12);
+}
+
+.connect-card-error {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(244, 63, 94, 0.28);
+  border-radius: 8px;
+  background: var(--color-danger-glow);
+  color: var(--color-danger);
+}
+
+.connect-card-error p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }

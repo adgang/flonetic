@@ -35,6 +35,9 @@ def create_tenant_runtime(
     tenant_id: str,
     name: str,
     segment: str,
+    owner_name: str,
+    owner_email: str,
+    stores: List[Dict[str, str]],
     simulate: Optional[bool] = None,
 ) -> Dict[str, Any]:
     has_live_credentials = bool(os.getenv("FIVETRAN_API_KEY") and os.getenv("FIVETRAN_API_SECRET"))
@@ -42,6 +45,11 @@ def create_tenant_runtime(
         "id": tenant_id,
         "name": name,
         "segment": segment,
+        "owner": {
+            "name": owner_name,
+            "email": owner_email,
+        },
+        "stores": stores,
         "simulate": not has_live_credentials if simulate is None else simulate,
         "fivetran_api_key": os.getenv("FIVETRAN_API_KEY", ""),
         "fivetran_api_secret": os.getenv("FIVETRAN_API_SECRET", ""),
@@ -55,11 +63,47 @@ tenants: Dict[str, Dict[str, Any]] = {
         "northstar",
         "Northstar Outfitters",
         "DTC apparel brand",
+        "Maya Rao",
+        "maya@northstar.example",
+        [
+            {
+                "id": "northstar-us",
+                "name": "Northstar US",
+                "region": "United States",
+                "shop_domain": "northstar-us.myshopify.com",
+                "connection_id": "shopify_us",
+            },
+            {
+                "id": "northstar-eu",
+                "name": "Northstar EU",
+                "region": "European Union",
+                "shop_domain": "northstar-eu.myshopify.com",
+                "connection_id": "shopify_eu",
+            },
+        ],
     ),
     "harbor": create_tenant_runtime(
         "harbor",
         "Harbor Home Goods",
         "Home goods merchant",
+        "Arjun Mehta",
+        "arjun@harborhome.example",
+        [
+            {
+                "id": "harbor-main",
+                "name": "Harbor Home Goods",
+                "region": "United States",
+                "shop_domain": "harbor-home.myshopify.com",
+                "connection_id": "shopify_us",
+            },
+            {
+                "id": "harbor-eu",
+                "name": "Harbor EU Outlet",
+                "region": "European Union",
+                "shop_domain": "harbor-eu.myshopify.com",
+                "connection_id": "shopify_eu",
+            },
+        ],
     ),
 }
 
@@ -72,6 +116,26 @@ def tenant_public_view(runtime: Dict[str, Any]) -> Dict[str, Any]:
         "simulate": runtime["simulate"],
         "has_credentials": bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"]),
     }
+
+
+def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[str, Any]:
+    connection = runtime["simulator"].connections.get(store["connection_id"], {})
+    status = connection.get("status", {})
+    return {
+        **store,
+        "service": "shopify",
+        "connection_status": status.get("setup_state", "NOT_CONNECTED"),
+        "sync_status": status.get("sync_state", "UNKNOWN"),
+        "schema_status": status.get("update_state", "UNKNOWN"),
+        "last_synced_at": connection.get("succeeded_at"),
+    }
+
+
+def find_store_by_connection_id(runtime: Dict[str, Any], connection_id: str) -> Optional[Dict[str, str]]:
+    return next(
+        (store for store in runtime["stores"] if store["connection_id"] == connection_id),
+        None,
+    )
 
 
 def resolve_tenant(tenant_id: Optional[str]) -> Dict[str, Any]:
@@ -131,10 +195,66 @@ class ChatPayload(BaseModel):
     message: str
     history: List[ChatMessage]
 
+class SignupPayload(BaseModel):
+    owner_name: str
+    owner_email: str
+    business_name: str
+    shop_domain: str
+
 @app.get("/api/tenants")
 async def list_tenants():
     """List available tenant workspaces for the demo UI."""
     return {"tenants": [tenant_public_view(runtime) for runtime in tenants.values()]}
+
+
+@app.post("/api/signup")
+async def signup_owner(payload: SignupPayload):
+    """Create a demo tenant workspace for a newly signed-up store owner."""
+    base_id = "".join(
+        char.lower() if char.isalnum() else "-"
+        for char in payload.business_name.strip()
+    ).strip("-") or "merchant"
+    tenant_id = base_id
+    suffix = 2
+    while tenant_id in tenants:
+        tenant_id = f"{base_id}-{suffix}"
+        suffix += 1
+
+    shop_domain = payload.shop_domain.strip().replace("https://", "").replace("http://", "").strip("/")
+    runtime = create_tenant_runtime(
+        tenant_id,
+        payload.business_name.strip(),
+        "New Shopify merchant",
+        payload.owner_name.strip(),
+        payload.owner_email.strip(),
+        [
+            {
+                "id": f"{tenant_id}-shopify",
+                "name": payload.business_name.strip(),
+                "region": "Primary market",
+                "shop_domain": shop_domain,
+                "connection_id": "shopify_us",
+            },
+        ],
+    )
+    tenants[tenant_id] = runtime
+
+    return {
+        "owner": runtime["owner"],
+        "tenant": tenant_public_view(runtime),
+        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
+    }
+
+
+@app.get("/api/me")
+async def get_current_owner(x_flonetic_tenant: Optional[str] = Header(default=None, alias="X-Flonetic-Tenant")):
+    """Return the simulated signed-in store owner and their Shopify stores."""
+    runtime = resolve_tenant(x_flonetic_tenant)
+    return {
+        "owner": runtime["owner"],
+        "tenant": tenant_public_view(runtime),
+        "stores": [store_public_view(runtime, store) for store in runtime["stores"]],
+    }
 
 
 @app.get("/api/state")
@@ -217,6 +337,7 @@ async def generate_connect_card(
     else:
         # In live mode:
         connection_id = payload.connection_id
+        store = find_store_by_connection_id(runtime, connection_id)
         
         # 1. Check if connection already exists
         try:
@@ -270,7 +391,10 @@ async def generate_connect_card(
                     )
 
             # 3. Create connection in Fivetran
-            service = "shopify" if "shopify" in connection_id.lower() else "stripe"
+            service = "shopify" if "shopify" in connection_id.lower() else "square"
+            config = {}
+            if service == "shopify" and store:
+                config["shop"] = store["shop_domain"].replace(".myshopify.com", "")
             try:
                 logger.info(f"Creating live Fivetran connection '{connection_id}' for service '{service}'...")
                 conn_create_res = await call_live_mcp_tool(
@@ -282,7 +406,7 @@ async def generate_connect_card(
                             "service": service,
                             "group_id": group_id,
                             "schema": connection_id,
-                            "config": {}
+                            "config": config
                         })
                     }
                 )
@@ -690,7 +814,9 @@ async def chat_with_agent(
 
 def main():
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8001)
+    host = os.getenv("FLONETIC_HOST", "0.0.0.0")
+    port = int(os.getenv("FLONETIC_PORT", "8001"))
+    uvicorn.run(app, host=host, port=port)
 
 if __name__ == "__main__":
     main()

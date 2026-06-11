@@ -15,6 +15,9 @@ import {
   HelpCircle,
   TrendingUp,
   AlertTriangle,
+  LogIn,
+  Store,
+  UserCircle,
 } from 'lucide-react';
 import './App.css';
 
@@ -93,11 +96,39 @@ interface Tenant {
   has_credentials: boolean;
 }
 
+interface OwnerProfile {
+  name: string;
+  email: string;
+}
+
+interface OwnedStore {
+  id: string;
+  name: string;
+  region: string;
+  shop_domain: string;
+  connection_id: string;
+  service: string;
+  connection_status: string;
+  sync_status: string;
+  schema_status: string;
+  last_synced_at: string | null;
+}
+
 export default function App() {
   // Application State
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [activeTenantId, setActiveTenantId] = useState<string>('northstar');
   const [activeTenant, setActiveTenant] = useState<Tenant | null>(null);
+  const [ownerSession, setOwnerSession] = useState<OwnerProfile | null>(null);
+  const [ownedStores, setOwnedStores] = useState<OwnedStore[]>([]);
+  const [loginLoading, setLoginLoading] = useState<boolean>(false);
+  const [signupLoading, setSignupLoading] = useState<boolean>(false);
+  const [signupForm, setSignupForm] = useState({
+    owner_name: '',
+    owner_email: '',
+    business_name: '',
+    shop_domain: '',
+  });
   const [simulate, setSimulate] = useState<boolean>(true);
   const [hasCredentials, setHasCredentials] = useState<boolean>(false);
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -124,6 +155,7 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
   const [connectCardUrl, setConnectCardUrl] = useState<string | null>(null);
   const [onboardingTarget, setOnboardingTarget] = useState<string | null>(null);
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
   const [provisioningQuickstart, setProvisioningQuickstart] =
     useState<boolean>(false);
   const [fivetranKey, setFivetranKey] = useState<string>('');
@@ -162,6 +194,64 @@ export default function App() {
     }
   };
 
+  const fetchOwnerProfile = async () => {
+    const res = await apiFetch('/api/me');
+    if (!res.ok) return null;
+    const data = await res.json();
+    setOwnedStores(data.stores || []);
+    return data.owner || null;
+  };
+
+  const handleOwnerLogin = async () => {
+    setLoginLoading(true);
+    try {
+      const owner = await fetchOwnerProfile();
+      if (owner) {
+        setOwnerSession(owner);
+        fetchState();
+      }
+    } catch (e) {
+      console.error('Failed to login owner', e);
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSignupLoading(true);
+    try {
+      const res = await fetch('/api/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(signupForm),
+      });
+      if (!res.ok) {
+        alert('Failed to create workspace');
+        return;
+      }
+      const data = await res.json();
+      setOwnerSession(data.owner || null);
+      setOwnedStores(data.stores || []);
+      setActiveTenantId(data.tenant.id);
+      setActiveTenant(data.tenant);
+      await fetchTenants();
+      fetchState();
+    } catch (error) {
+      console.error('Failed to sign up owner', error);
+      alert('Could not create owner workspace');
+    } finally {
+      setSignupLoading(false);
+    }
+  };
+
+  const handleOwnerLogout = () => {
+    setOwnerSession(null);
+    setOwnedStores([]);
+    setMessages([]);
+    setSelectedConnectorId(null);
+  };
+
   // Poll system state
   const fetchState = async () => {
     try {
@@ -178,6 +268,11 @@ export default function App() {
         }
         if (data.quickstart_models) {
           setQuickstarts(data.quickstart_models);
+        }
+        if (ownerSession) {
+          fetchOwnerProfile().catch((e) =>
+            console.error('Failed to refresh owner stores', e),
+          );
         }
       }
     } catch (e) {
@@ -201,6 +296,14 @@ export default function App() {
     setOnboardingOpen(false);
     setConnectCardUrl(null);
     setOnboardingTarget(null);
+    setOnboardingError(null);
+    if (ownerSession) {
+      fetchOwnerProfile()
+        .then((owner) => {
+          if (owner) setOwnerSession(owner);
+        })
+        .catch((e) => console.error('Failed to refresh owner profile', e));
+    }
   }, [activeTenantId]);
 
   // Autoscroll chat
@@ -271,6 +374,7 @@ export default function App() {
   // Handle Connect Card Flow
   const handleConnectCard = async (connId: string) => {
     setOnboardingTarget(connId);
+    setOnboardingError(null);
     try {
       const res = await apiFetch('/api/connect_card', {
         method: 'POST',
@@ -281,9 +385,18 @@ export default function App() {
         const data = await res.json();
         setConnectCardUrl(data.data.uri);
         setOnboardingOpen(true);
+      } else {
+        const data = await res.json();
+        setOnboardingError(
+          data.detail ||
+            'Fivetran could not create a Shopify authorization card.',
+        );
+        setOnboardingOpen(true);
       }
     } catch (e) {
       console.error(e);
+      setOnboardingError('Could not reach the Flonetic backend.');
+      setOnboardingOpen(true);
     }
   };
 
@@ -291,6 +404,7 @@ export default function App() {
   const finishOnboarding = async () => {
     setOnboardingOpen(false);
     setConnectCardUrl(null);
+    setOnboardingError(null);
     if (!onboardingTarget) return;
 
     setProvisioningQuickstart(true);
@@ -385,6 +499,11 @@ export default function App() {
   const selectedConnector = connections.find(
     (c) => c.id === selectedConnectorId,
   );
+  const currentLoginTenant =
+    tenants.find((tenant) => tenant.id === activeTenantId) || activeTenant;
+  const connectedStoreCount = ownedStores.filter(
+    (store) => store.connection_status === 'CONNECTED',
+  ).length;
 
   return (
     <div className="app-container">
@@ -433,6 +552,12 @@ export default function App() {
           </div>
 
           <div className="connection-badges">
+            {ownerSession && (
+              <span className="status-badge success">
+                <UserCircle className="badge-icon" />
+                {ownerSession.name}
+              </span>
+            )}
             <span
               className={`status-badge ${simulate ? 'info' : hasCredentials ? 'success' : 'danger'}`}
             >
@@ -452,10 +577,120 @@ export default function App() {
           >
             <Settings className="btn-icon" />
           </button>
+          {ownerSession && (
+            <button
+              onClick={handleOwnerLogout}
+              className="icon-btn-text"
+              title="Sign out"
+            >
+              Sign out
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Main Container Grid */}
+      {!ownerSession ? (
+        <main className="login-shell">
+          <section className="owner-login-panel glass-panel">
+            <div className="login-mark">
+              <UserCircle size={42} />
+            </div>
+            <div className="login-copy">
+              <span className="section-eyebrow">Store owner access</span>
+              <h2>Sign in to manage your commerce pipelines</h2>
+              <p>
+                Continue into {currentLoginTenant?.name || 'your workspace'} to
+                review owned Shopify stores and connect each storefront through
+                Fivetran.
+              </p>
+            </div>
+
+            <div className="login-context">
+              <div>
+                <span className="context-label">Workspace</span>
+                <strong>{currentLoginTenant?.name || 'Loading...'}</strong>
+              </div>
+              <div>
+                <span className="context-label">Segment</span>
+                <strong>{currentLoginTenant?.segment || 'Merchant'}</strong>
+              </div>
+            </div>
+
+            <button
+              onClick={handleOwnerLogin}
+              disabled={loginLoading}
+              className="primary-btn owner-login-btn button-pulse"
+            >
+              <LogIn size={16} />
+              {loginLoading ? 'Signing in...' : 'Continue as store owner'}
+            </button>
+
+            <form onSubmit={handleSignup} className="signup-form">
+              <div className="signup-divider">
+                <span>Create a new workspace</span>
+              </div>
+              <div className="signup-grid">
+                <input
+                  required
+                  value={signupForm.owner_name}
+                  onChange={(e) =>
+                    setSignupForm((prev) => ({
+                      ...prev,
+                      owner_name: e.target.value,
+                    }))
+                  }
+                  placeholder="Owner name"
+                  className="form-input glass-panel"
+                />
+                <input
+                  required
+                  type="email"
+                  value={signupForm.owner_email}
+                  onChange={(e) =>
+                    setSignupForm((prev) => ({
+                      ...prev,
+                      owner_email: e.target.value,
+                    }))
+                  }
+                  placeholder="Owner email"
+                  className="form-input glass-panel"
+                />
+                <input
+                  required
+                  value={signupForm.business_name}
+                  onChange={(e) =>
+                    setSignupForm((prev) => ({
+                      ...prev,
+                      business_name: e.target.value,
+                    }))
+                  }
+                  placeholder="Business name"
+                  className="form-input glass-panel"
+                />
+                <input
+                  required
+                  value={signupForm.shop_domain}
+                  onChange={(e) =>
+                    setSignupForm((prev) => ({
+                      ...prev,
+                      shop_domain: e.target.value,
+                    }))
+                  }
+                  placeholder="your-store.myshopify.com"
+                  className="form-input glass-panel"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={signupLoading}
+                className="sec-btn signup-btn"
+              >
+                {signupLoading ? 'Creating workspace...' : 'Sign up'}
+              </button>
+            </form>
+          </section>
+        </main>
+      ) : (
       <main className="main-content">
         {/* Left Pane - Console Viewer */}
         <section className="visualizer-pane glass-panel">
@@ -484,6 +719,55 @@ export default function App() {
                TAB 1: BUSINESS CFO COCKPIT VIEW
                ========================================== */
             <div className="cockpit-container">
+              <div className="owned-stores-panel glass-panel">
+                <div className="owned-stores-summary">
+                  <span className="section-eyebrow">Owned Shopify stores</span>
+                  <h2>{activeTenant?.name || currentLoginTenant?.name}</h2>
+                  <p>
+                    {connectedStoreCount} of {ownedStores.length} storefronts
+                    are connected to Fivetran.
+                  </p>
+                </div>
+                <div className="owned-store-grid">
+                  {ownedStores.map((store) => {
+                    const isConnected =
+                      store.connection_status === 'CONNECTED';
+                    const hasWarning = store.schema_status === 'WARNING';
+                    return (
+                      <div
+                        key={store.id}
+                        className={`owned-store-card ${isConnected ? 'success' : 'danger'}`}
+                      >
+                        <div className="owned-store-topline">
+                          <Store size={18} />
+                          <span
+                            className={`mini-status ${isConnected ? 'success' : 'danger'}`}
+                          >
+                            {isConnected ? 'Connected' : 'Reconnect needed'}
+                          </span>
+                        </div>
+                        <h3>{store.name}</h3>
+                        <p>{store.shop_domain}</p>
+                        <div className="owned-store-meta">
+                          <span>{store.region}</span>
+                          <span>{hasWarning ? 'Schema warning' : 'Schema ok'}</span>
+                        </div>
+                        <button
+                          onClick={() => handleConnectCard(store.connection_id)}
+                          className={
+                            isConnected
+                              ? 'sec-btn store-action'
+                              : 'primary-btn store-action'
+                          }
+                        >
+                          {isConnected ? 'Reconnect Shopify' : 'Login to Shopify'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Financial KPI Dashboard Cards */}
               <div className="kpi-row">
                 <div className="kpi-card glass-panel highlight">
@@ -1175,6 +1459,7 @@ export default function App() {
           </form>
         </section>
       </main>
+      )}
 
       {/* Settings Modal */}
       {settingsOpen && (
@@ -1250,10 +1535,20 @@ export default function App() {
             </div>
 
             <div className="connect-card-body">
-              <p>
-                Please authorize Flonetic to access your {onboardingTarget}{' '}
-                data. We do not store your credentials.
-              </p>
+              {onboardingError ? (
+                <div className="connect-card-error">
+                  <AlertTriangle size={18} />
+                  <div>
+                    <strong>Connection setup failed</strong>
+                    <p>{onboardingError}</p>
+                  </div>
+                </div>
+              ) : (
+                <p>
+                  Please authorize Flonetic to access your {onboardingTarget}{' '}
+                  data. We do not store your credentials.
+                </p>
+              )}
 
               <div className="iframe-mock">
                 <div className="iframe-header">
@@ -1275,12 +1570,25 @@ export default function App() {
                       Open secure card
                     </a>
                   )}
-                  <button
-                    onClick={finishOnboarding}
-                    className="primary-btn button-pulse mt-4"
-                  >
-                    Simulate: Grant Access
-                  </button>
+                  {!onboardingError ? (
+                    <button
+                      onClick={finishOnboarding}
+                      className="primary-btn button-pulse mt-4"
+                    >
+                      Simulate: Grant Access
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setOnboardingOpen(false);
+                        setOnboardingError(null);
+                        setOnboardingTarget(null);
+                      }}
+                      className="sec-btn mt-4"
+                    >
+                      Close
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
