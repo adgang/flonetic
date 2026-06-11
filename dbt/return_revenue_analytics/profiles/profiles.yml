@@ -1,0 +1,13 @@
+return_revenue_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_POSTGRES_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_POSTGRES_USER', 'flonetic_admin') }}"
+      pass: "{{ env_var('DBT_POSTGRES_PASSWORD', 'flonetic_admin') }}"
+      dbname: "{{ env_var('DBT_POSTGRES_DB', 'postgres') }}"
+      schema: "{{ env_var('DBT_POSTGRES_SCHEMA', 'dbt_analytics') }}"
+      threads: 4
+      keepalives_idle: 0

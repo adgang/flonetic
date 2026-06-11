@@ -1,0 +1,7 @@
+order_id,customer_id,order_created_at,order_status,currency,gross_sales_amount,discount_amount,tax_amount,shipping_amount,refund_amount,return_status,returned_at
+SO-1001,C-001,2026-04-01 10:15:00,paid,USD,180.00,10.00,13.60,8.00,0.00,not_returned,
+SO-1002,C-002,2026-04-01 14:35:00,paid,USD,240.00,0.00,19.20,0.00,120.00,partial_return,2026-04-07 09:10:00
+SO-1003,C-003,2026-04-02 09:05:00,paid,USD,95.00,5.00,7.20,6.00,95.00,full_return,2026-04-05 16:45:00
+SO-1004,C-001,2026-04-03 11:20:00,paid,USD,310.00,25.00,22.80,0.00,0.00,not_returned,
+SO-1005,C-004,2026-04-03 17:55:00,paid,USD,155.00,0.00,12.40,8.00,55.00,partial_return,2026-04-12 12:30:00
+SO-1006,C-005,2026-04-04 08:40:00,paid,USD,70.00,0.00,5.60,5.00,0.00,not_returned,

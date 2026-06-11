@@ -1,0 +1,11 @@
+order_line_id,order_id,product_id,sku,product_title,quantity,unit_price,returned_quantity,return_reason
+SOL-1001-1,SO-1001,P-101,ATH-TEE-BLK,Everyday Training Tee,2,45.00,0,
+SOL-1001-2,SO-1001,P-201,RUN-SHORT-NVY,Tempo Running Short,1,90.00,0,
+SOL-1002-1,SO-1002,P-301,TRAIL-SHOE-GRY,Cloudtrail Runner,1,120.00,1,Size too small
+SOL-1002-2,SO-1002,P-102,ATH-TEE-WHT,Everyday Training Tee,3,40.00,0,
+SOL-1003-1,SO-1003,P-401,YOGA-MAT-GRN,Grip Yoga Mat,1,95.00,1,Changed mind
+SOL-1004-1,SO-1004,P-301,TRAIL-SHOE-GRY,Cloudtrail Runner,2,120.00,0,
+SOL-1004-2,SO-1004,P-501,HYDRO-BTL-RED,Insulated Bottle,2,35.00,0,
+SOL-1005-1,SO-1005,P-501,HYDRO-BTL-RED,Insulated Bottle,1,35.00,0,
+SOL-1005-2,SO-1005,P-601,PACK-LITE-BLK,Commuter Daypack,1,120.00,1,Arrived late
+SOL-1006-1,SO-1006,P-501,HYDRO-BTL-RED,Insulated Bottle,2,35.00,0,

@@ -1,0 +1,156 @@
+version: 2
+
+seeds:
+  - name: shopify_orders
+    description: Demo Shopify order header extract for return revenue analytics.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - unique
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['paid']
+      - name: return_status
+        tests:
+          - accepted_values:
+              values: ['not_returned', 'partial_return', 'full_return']
+
+  - name: shopify_order_lines
+    description: Demo Shopify order line extract with product and return quantities.
+    columns:
+      - name: order_line_id
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('shopify_orders')
+              field: order_id
+      - name: product_id
+        tests:
+          - not_null
+
+  - name: square_transactions
+    description: Demo Square transaction extract containing payment, refund, and fee rows.
+    columns:
+      - name: transaction_id
+        tests:
+          - not_null
+          - unique
+      - name: transaction_type
+        tests:
+          - accepted_values:
+              values: ['payment', 'refund', 'fee']
+
+models:
+  - name: stg_shopify_orders
+    description: Cleaned Shopify order headers with derived order and return dates.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - unique
+      - name: order_date
+        tests:
+          - not_null
+      - name: net_revenue_amount
+        tests:
+          - not_null
+
+  - name: stg_shopify_order_lines
+    description: Cleaned Shopify order lines with line-level return amounts.
+    columns:
+      - name: order_line_id
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        tests:
+          - relationships:
+              to: ref('stg_shopify_orders')
+              field: order_id
+      - name: product_id
+        tests:
+          - not_null
+
+  - name: stg_square_payments
+    description: Square payment transactions from the demo transaction seed.
+    columns:
+      - name: payment_id
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_shopify_orders')
+              field: order_id
+      - name: payment_amount
+        tests:
+          - not_null
+
+  - name: stg_square_refunds
+    description: Square refund transactions from the demo transaction seed.
+    columns:
+      - name: refund_id
+        tests:
+          - not_null
+          - unique
+      - name: payment_id
+        tests:
+          - relationships:
+              to: ref('stg_square_payments')
+              field: payment_id
+      - name: refund_amount
+        tests:
+          - not_null
+
+  - name: stg_square_fees
+    description: Square processing fees from payment rows and standalone fee rows.
+    columns:
+      - name: fee_id
+        tests:
+          - not_null
+          - unique
+      - name: fee_amount
+        tests:
+          - not_null
+
+  - name: fct_cfo_daily_metrics
+    description: Daily CFO-facing revenue, return, payment, refund, and processing fee metrics.
+    columns:
+      - name: metric_date
+        tests:
+          - not_null
+          - unique
+      - name: orders_count
+        tests:
+          - not_null
+      - name: cash_net_of_refunds_and_fees_amount
+        tests:
+          - not_null
+      - name: returned_order_rate
+        tests:
+          - not_null
+
+  - name: fct_product_return_cadence
+    description: Product-level return cadence and return rate metrics.
+    columns:
+      - name: product_id
+        tests:
+          - not_null
+      - name: sku
+        tests:
+          - not_null
+          - unique
+      - name: units_sold
+        tests:
+          - not_null
+      - name: unit_return_rate
+        tests:
+          - not_null

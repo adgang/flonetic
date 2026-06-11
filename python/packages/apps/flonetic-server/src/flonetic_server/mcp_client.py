@@ -1,10 +1,199 @@
+import ast
 import json
 import logging
 import os
-from typing import Any, Dict
+import re
+from functools import lru_cache
+from typing import Any, Dict, Mapping
 
 
 logger = logging.getLogger("flonetic.server")
+
+
+class FivetranMCPError(RuntimeError):
+    """Readable, structured error for live Fivetran MCP failures."""
+
+    def __init__(self, message: str, *, tool_name: str | None = None, code: str = "fivetran_mcp_error"):
+        self.code = code
+        self.tool_name = tool_name
+        super().__init__(message)
+
+    def to_dict(self) -> dict[str, str]:
+        payload = {"code": self.code, "message": str(self)}
+        if self.tool_name:
+            payload["tool"] = self.tool_name
+        return payload
+
+
+_SENSITIVE_KEY_PATTERN = re.compile(r"(api[_-]?key|api[_-]?secret|authorization|token|password|secret)", re.I)
+_BASIC_AUTH_PATTERN = re.compile(r"Basic\s+[A-Za-z0-9+/=]+")
+
+
+def _flonetic_root() -> str:
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    return os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "..", ".."))
+
+
+def _redact(value: Any, secrets: tuple[str, ...] = ()) -> Any:
+    if isinstance(value, Mapping):
+        redacted = {}
+        for key, item in value.items():
+            redacted[key] = "[redacted]" if _SENSITIVE_KEY_PATTERN.search(str(key)) else _redact(item, secrets)
+        return redacted
+    if isinstance(value, list):
+        return [_redact(item, secrets) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact(item, secrets) for item in value)
+    if isinstance(value, str):
+        text = _BASIC_AUTH_PATTERN.sub("Basic [redacted]", value)
+        for secret in secrets:
+            if secret:
+                text = text.replace(secret, "[redacted]")
+        return text
+    return value
+
+
+def _safe_error_message(error: BaseException, runtime: Mapping[str, Any] | None = None) -> str:
+    secrets = ()
+    if runtime:
+        secrets = (
+            str(runtime.get("fivetran_api_key") or ""),
+            str(runtime.get("fivetran_api_secret") or ""),
+        )
+    return str(_redact(str(error), secrets))
+
+
+@lru_cache(maxsize=1)
+def _tool_registry() -> dict[str, dict[str, Any]]:
+    server_path = os.path.join(_flonetic_root(), "python", "packages", "libs", "fivetran-mcp", "server.py")
+    try:
+        with open(server_path, encoding="utf-8") as server_file:
+            module = ast.parse(server_file.read(), filename=server_path)
+    except OSError as e:
+        raise FivetranMCPError(f"Could not read Fivetran MCP tool registry: {e}", code="registry_unavailable") from e
+
+    for node in module.body:
+        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "TOOLS" for target in node.targets):
+            try:
+                registry = ast.literal_eval(node.value)
+            except (SyntaxError, ValueError) as e:
+                raise FivetranMCPError(
+                    f"Could not parse Fivetran MCP tool registry: {e}",
+                    code="registry_unavailable",
+                ) from e
+            if not isinstance(registry, dict):
+                break
+            return registry
+
+    raise FivetranMCPError("Could not find Fivetran MCP tool registry.", code="registry_unavailable")
+
+
+def _validate_schema_file(tool_name: str, arguments: Mapping[str, Any]) -> None:
+    registry = _tool_registry()
+    tool_config = registry.get(tool_name)
+    if not tool_config:
+        raise FivetranMCPError(f"Unknown Fivetran MCP tool: {tool_name}", tool_name=tool_name, code="unknown_tool")
+
+    expected_schema = tool_config.get("schema_file")
+    provided_schema = arguments.get("schema_file")
+    if provided_schema != expected_schema:
+        raise FivetranMCPError(
+            f"Invalid schema_file for {tool_name}. Expected '{expected_schema}'.",
+            tool_name=tool_name,
+            code="invalid_schema_file",
+        )
+
+    schema_path = os.path.join(_flonetic_root(), "python", "packages", "libs", "fivetran-mcp", provided_schema)
+    if not os.path.isfile(schema_path):
+        raise FivetranMCPError(
+            f"Schema file is registered but missing: {provided_schema}",
+            tool_name=tool_name,
+            code="schema_file_missing",
+        )
+
+    for param in tool_config.get("params", []):
+        if param not in arguments:
+            raise FivetranMCPError(
+                f"Missing required argument for {tool_name}: {param}",
+                tool_name=tool_name,
+                code="missing_argument",
+            )
+
+
+def _normalize_arguments(tool_name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(arguments, Mapping):
+        raise FivetranMCPError(
+            f"Arguments for {tool_name} must be a JSON object.",
+            tool_name=tool_name,
+            code="invalid_arguments",
+        )
+
+    normalized = dict(arguments)
+    if "request_body" in normalized:
+        request_body = normalized["request_body"]
+        if isinstance(request_body, Mapping) or isinstance(request_body, list):
+            normalized["request_body"] = json.dumps(request_body)
+        elif isinstance(request_body, str):
+            try:
+                json.loads(request_body)
+            except json.JSONDecodeError as e:
+                raise FivetranMCPError(
+                    f"Invalid JSON in request_body for {tool_name}: {e.msg}",
+                    tool_name=tool_name,
+                    code="invalid_request_body",
+                ) from e
+        elif request_body is None:
+            normalized["request_body"] = "{}"
+        else:
+            raise FivetranMCPError(
+                f"request_body for {tool_name} must be a dict, list, JSON string, or null.",
+                tool_name=tool_name,
+                code="invalid_request_body",
+            )
+
+    _validate_schema_file(tool_name, normalized)
+    return normalized
+
+
+def _content_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    text = getattr(content, "text", None)
+    if isinstance(text, str):
+        return text
+    if isinstance(content, Mapping):
+        mapped_text = content.get("text")
+        if isinstance(mapped_text, str):
+            return mapped_text
+    return str(content)
+
+
+def _parse_mcp_result(result: Any, tool_name: str, runtime: Mapping[str, Any]) -> dict[str, Any]:
+    content = getattr(result, "content", None)
+    if not result or not content:
+        raise FivetranMCPError("Empty response from MCP server.", tool_name=tool_name, code="empty_response")
+
+    text_data = "\n".join(_content_text(item) for item in content).strip()
+    text_data = _safe_error_message(Exception(text_data), runtime)
+
+    if getattr(result, "isError", False) or text_data.startswith(("Error:", "Fivetran API error:")):
+        raise FivetranMCPError(text_data, tool_name=tool_name, code="tool_call_failed")
+
+    try:
+        parsed = json.loads(text_data)
+    except json.JSONDecodeError:
+        return {"raw_text": text_data}
+
+    if isinstance(parsed, dict):
+        if parsed.get("error") and len(parsed) <= 2:
+            raise FivetranMCPError(
+                str(_redact(parsed["error"])),
+                tool_name=tool_name,
+                code="tool_call_failed",
+            )
+        return parsed
+
+    return {"data": parsed}
 
 
 async def call_live_mcp_tool(runtime: Dict[str, Any], tool_name: str, arguments: dict) -> dict:
@@ -12,10 +201,14 @@ async def call_live_mcp_tool(runtime: Dict[str, Any], tool_name: str, arguments:
     from mcp.client.stdio import stdio_client
 
     if not runtime["fivetran_api_key"] or not runtime["fivetran_api_secret"]:
-        raise ValueError("Live Fivetran API credentials are missing. Set them in Settings.")
+        raise FivetranMCPError(
+            "Live Fivetran API credentials are missing. Set them in Settings.",
+            tool_name=tool_name,
+            code="missing_credentials",
+        )
 
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    flonetic_root = os.path.abspath(os.path.join(current_dir, "..", "..", "..", "..", "..", ".."))
+    arguments = _normalize_arguments(tool_name, arguments)
+    flonetic_root = _flonetic_root()
     python_path = os.path.join(flonetic_root, ".venv", "bin", "python")
     server_path = os.path.join(flonetic_root, "python", "packages", "libs", "fivetran-mcp", "server.py")
 
@@ -30,16 +223,17 @@ async def call_live_mcp_tool(runtime: Dict[str, Any], tool_name: str, arguments:
     )
 
     logger.info(f"Connecting to live Fivetran MCP server for tool '{tool_name}'...")
-    async with stdio_client(server_params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.call_tool(name=tool_name, arguments=arguments)
-
-            if not result or not result.content:
-                return {"error": "Empty response from MCP server"}
-
-            text_data = result.content[0].text
-            try:
-                return json.loads(text_data)
-            except json.JSONDecodeError:
-                return {"raw_text": text_data}
+    try:
+        async with stdio_client(server_params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                result = await session.call_tool(name=tool_name, arguments=arguments)
+                return _parse_mcp_result(result, tool_name, runtime)
+    except FivetranMCPError:
+        raise
+    except Exception as e:
+        raise FivetranMCPError(
+            f"Failed to call Fivetran MCP tool '{tool_name}': {_safe_error_message(e, runtime)}",
+            tool_name=tool_name,
+            code="client_error",
+        ) from e

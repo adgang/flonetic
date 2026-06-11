@@ -1,11 +1,19 @@
 import os
 
-from dotenv import load_dotenv
-
-from flonetic_server.app import create_app
+from dotenv import find_dotenv, load_dotenv
 
 
-load_dotenv()
+def load_environment() -> None:
+    load_dotenv(find_dotenv(".env", usecwd=True), override=False)
+
+    environment = os.getenv("FLONETIC_ENV", "development").strip()
+    if environment:
+        load_dotenv(find_dotenv(f".env.{environment}", usecwd=True), override=True)
+
+
+load_environment()
+
+from flonetic_server.app import create_app  # noqa: E402
 
 app = create_app()
 

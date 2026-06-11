@@ -1,0 +1,11 @@
+transaction_id,related_payment_id,transaction_type,order_id,created_at,currency,amount,fee_amount,payment_status
+SQ-PAY-2001,,payment,SO-1001,2026-04-01 10:16:00,USD,191.60,5.86,completed
+SQ-PAY-2002,,payment,SO-1002,2026-04-01 14:37:00,USD,259.20,7.82,completed
+SQ-REF-2002,SQ-PAY-2002,refund,SO-1002,2026-04-07 09:12:00,USD,120.00,0.00,completed
+SQ-PAY-2003,,payment,SO-1003,2026-04-02 09:07:00,USD,103.20,3.24,completed
+SQ-REF-2003,SQ-PAY-2003,refund,SO-1003,2026-04-05 16:47:00,USD,95.00,0.00,completed
+SQ-PAY-2004,,payment,SO-1004,2026-04-03 11:22:00,USD,307.80,9.23,completed
+SQ-PAY-2005,,payment,SO-1005,2026-04-03 17:57:00,USD,175.40,5.41,completed
+SQ-REF-2005,SQ-PAY-2005,refund,SO-1005,2026-04-12 12:32:00,USD,55.00,0.00,completed
+SQ-PAY-2006,,payment,SO-1006,2026-04-04 08:41:00,USD,80.60,2.49,completed
+SQ-FEE-9001,,fee,,2026-04-30 23:59:00,USD,4.99,4.99,completed

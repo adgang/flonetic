@@ -1,0 +1,66 @@
+name: return_revenue_analytics
+version: '0.1.0'
+config-version: 2
+
+profile: return_revenue_analytics
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  return_revenue_analytics:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      +materialized: table
+      +schema: analytics
+
+seeds:
+  return_revenue_analytics:
+    +schema: raw_demo
+    shopify_orders:
+      +column_types:
+        order_id: varchar(32)
+        customer_id: varchar(32)
+        order_created_at: timestamp
+        order_status: varchar(32)
+        currency: varchar(3)
+        gross_sales_amount: numeric(12,2)
+        discount_amount: numeric(12,2)
+        tax_amount: numeric(12,2)
+        shipping_amount: numeric(12,2)
+        refund_amount: numeric(12,2)
+        return_status: varchar(32)
+        returned_at: timestamp
+    shopify_order_lines:
+      +column_types:
+        order_line_id: varchar(32)
+        order_id: varchar(32)
+        product_id: varchar(32)
+        sku: varchar(64)
+        product_title: varchar(128)
+        quantity: integer
+        unit_price: numeric(12,2)
+        returned_quantity: integer
+        return_reason: varchar(128)
+    square_transactions:
+      +column_types:
+        transaction_id: varchar(32)
+        related_payment_id: varchar(32)
+        transaction_type: varchar(16)
+        order_id: varchar(32)
+        created_at: timestamp
+        currency: varchar(3)
+        amount: numeric(12,2)
+        fee_amount: numeric(12,2)
+        payment_status: varchar(32)
