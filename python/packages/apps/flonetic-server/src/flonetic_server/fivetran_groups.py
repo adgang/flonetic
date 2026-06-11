@@ -3,13 +3,17 @@ import logging
 from typing import Any, Dict
 
 from flonetic_server.mcp_client import call_live_mcp_tool
+from flonetic_server.tenants import persist_fivetran_group_id
 
 
 logger = logging.getLogger("flonetic.server")
 
 
 def tenant_group_name(runtime: Dict[str, Any]) -> str:
-    return f"{runtime['name']} workspace"
+    table_id = runtime.get("table_id")
+    if isinstance(table_id, int):
+        return f"tenant_{table_id}"
+    return f"tenant_{runtime['id']}"
 
 
 def _extract_group_id(response: dict) -> str | None:
@@ -35,6 +39,7 @@ async def ensure_tenant_group(runtime: Dict[str, Any]) -> str:
     for group in groups_res.get("data", {}).get("items", []):
         if group.get("name") == group_name and group.get("id"):
             runtime["fivetran_group_id"] = group["id"]
+            persist_fivetran_group_id(runtime)
             logger.info("Using existing Fivetran group '%s' for tenant '%s'.", group["id"], runtime["id"])
             return group["id"]
 
@@ -51,5 +56,6 @@ async def ensure_tenant_group(runtime: Dict[str, Any]) -> str:
         raise RuntimeError(f"Fivetran group creation did not return a group id for tenant '{runtime['id']}'.")
 
     runtime["fivetran_group_id"] = created_group_id
+    persist_fivetran_group_id(runtime)
     logger.info("Created Fivetran group '%s' for tenant '%s'.", created_group_id, runtime["id"])
     return created_group_id
