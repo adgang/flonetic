@@ -197,9 +197,13 @@ export default function App() {
     };
   };
 
-  const apiFetch = (url: string, init: RequestInit = {}) => {
+  const apiFetch = (
+    url: string,
+    init: RequestInit = {},
+    tenantId = activeTenantId,
+  ) => {
     const headers = new Headers(init.headers);
-    headers.set('X-Flonetic-Tenant', activeTenantId);
+    headers.set('X-Flonetic-Tenant', tenantId);
     return fetch(url, {
       ...init,
       headers,
@@ -222,8 +226,8 @@ export default function App() {
     }
   };
 
-  const fetchOwnerProfile = async () => {
-    const res = await apiFetch('/api/me');
+  const fetchOwnerProfile = async (tenantId = activeTenantId) => {
+    const res = await apiFetch('/api/me', {}, tenantId);
     if (!res.ok) return null;
     const data = await res.json();
     setOwnedStores(data.stores || []);
@@ -276,7 +280,7 @@ export default function App() {
       setActiveTenantId(data.tenant.id);
       setActiveTenant(data.tenant);
       await fetchTenants();
-      fetchState();
+      await fetchState(data.tenant.id);
     } catch (error) {
       console.error('Failed to sign up owner', error);
       setSignupError('Could not create owner workspace');
@@ -303,9 +307,9 @@ export default function App() {
   };
 
   // Poll system state
-  const fetchState = async () => {
+  const fetchState = async (tenantId = activeTenantId) => {
     try {
-      const res = await apiFetch('/api/state');
+      const res = await apiFetch('/api/state', {}, tenantId);
       if (res.ok) {
         const data = await res.json();
         setActiveTenant(data.tenant || null);
@@ -320,7 +324,7 @@ export default function App() {
           setQuickstarts(data.quickstart_models);
         }
         if (ownerSession) {
-          fetchOwnerProfile().catch((e) =>
+          fetchOwnerProfile(tenantId).catch((e) =>
             console.error('Failed to refresh owner stores', e),
           );
         }
@@ -942,7 +946,7 @@ export default function App() {
                     : 'Live Data Pipeline'}
                 </button>
               </div>
-              <button className="icon-btn-text" onClick={fetchState}>
+              <button className="icon-btn-text" onClick={() => fetchState()}>
                 <RefreshCw size={12} /> Sync State
               </button>
             </div>
