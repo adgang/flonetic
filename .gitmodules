@@ -1,0 +1,3 @@
+[submodule "python/packages/libs/fivetran-mcp"]
+	path = python/packages/libs/fivetran-mcp
+	url = https://github.com/fivetran/fivetran-mcp.git
