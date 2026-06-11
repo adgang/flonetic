@@ -252,7 +252,7 @@ def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[st
 
     has_credentials = bool(runtime["fivetran_api_key"] and runtime["fivetran_api_secret"])
     connection_status = "CREDENTIALS_PROVIDED" if has_credentials else "NOT_CONFIGURED"
-    return {
+    public_store = {
         "id": store["id"],
         "name": store["name"],
         "region": store.get("region") or "Primary market",
@@ -265,6 +265,9 @@ def store_public_view(runtime: Dict[str, Any], store: Dict[str, str]) -> Dict[st
         "schema_status": "UNKNOWN",
         "last_synced_at": None,
     }
+    if store.get("fivetran_connection_id"):
+        public_store["fivetran_connection_id"] = store["fivetran_connection_id"]
+    return public_store
 
 
 def find_store_by_connection_id(runtime: Dict[str, Any], connection_id: str) -> Optional[Dict[str, str]]:

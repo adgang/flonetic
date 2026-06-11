@@ -281,6 +281,24 @@
   justify-content: center;
 }
 
+.signup-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-danger);
+  background: var(--color-danger-glow);
+  border: 1px solid rgba(244, 63, 94, 0.25);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.signup-error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
 /* Main Layout Grid */
 .main-content {
   flex: 1;
@@ -413,6 +431,10 @@
   border-left-color: var(--color-success);
 }
 
+.owned-store-card.info {
+  border-left-color: var(--color-info);
+}
+
 .owned-store-card.danger {
   border-left-color: var(--color-danger);
 }
@@ -448,6 +470,10 @@
 
 .mini-status.success {
   color: var(--color-success);
+}
+
+.mini-status.info {
+  color: var(--color-info);
 }
 
 .mini-status.danger {

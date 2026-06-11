@@ -108,6 +108,7 @@ interface OwnedStore {
   region: string;
   shop_domain: string;
   connection_id: string;
+  fivetran_connection_id?: string | null;
   service: string;
   connection_status: string;
   sync_status: string;
@@ -130,6 +131,7 @@ export default function App() {
     business_name: '',
     shop_domain: '',
   });
+  const [signupError, setSignupError] = useState<string | null>(null);
   const [simulate, setSimulate] = useState<boolean>(true);
   const [hasCredentials, setHasCredentials] = useState<boolean>(false);
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -177,7 +179,7 @@ export default function App() {
   const buildSignupDefaults = (tenantList: Tenant[]) => {
     const nextStoreNumber =
       tenantList.reduce((max, tenant) => {
-        const match = tenant.id.match(/^store[_-](\d+)$/);
+        const match = tenant.id.match(/^store[_-]?(\d+)$/i);
         if (!match) return max;
         return Math.max(max, Number(match[1]));
       }, 0) + 1;
@@ -242,6 +244,7 @@ export default function App() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setSignupLoading(true);
+    setSignupError(null);
     try {
       const res = await fetch('/api/signup', {
         method: 'POST',
@@ -260,7 +263,7 @@ export default function App() {
         } catch (_error) {
           reason = `Failed to create workspace (${res.status} ${res.statusText})`;
         }
-        alert(reason);
+        setSignupError(reason);
         return;
       }
       const data = await res.json();
@@ -272,7 +275,7 @@ export default function App() {
       fetchState();
     } catch (error) {
       console.error('Failed to sign up owner', error);
-      alert('Could not create owner workspace');
+      setSignupError('Could not create owner workspace');
     } finally {
       setSignupLoading(false);
     }
@@ -290,6 +293,8 @@ export default function App() {
     setOwnedStores([]);
     setMessages([]);
     setSignupLoading(false);
+    setSignupError(null);
+    setSignupForm(buildSignupDefaults(tenants));
     setSelectedConnectorId(null);
   };
 
@@ -563,11 +568,11 @@ export default function App() {
   const connectedStoreCount = ownedStores.filter((store) =>
     isSimulationMode
       ? store.connection_status === 'CONNECTED'
-      : store.connection_status === 'CREDENTIALS_PROVIDED',
+      : Boolean(store.fivetran_connection_id),
   ).length;
   const connectionSummary = isSimulationMode
     ? `${connectedStoreCount} of ${ownedStores.length} storefronts connected in simulation`
-    : `${connectedStoreCount} of ${ownedStores.length} storefronts with credentials configured`;
+    : `${connectedStoreCount} of ${ownedStores.length} storefronts with a live source created`;
   const connectorDisplayName = (connId: string) => {
     const normalized = connId.toLowerCase();
     if (normalized === 'shopify_us' || normalized === 'shopify_eu') {
@@ -599,15 +604,29 @@ export default function App() {
 
     const statusIsCredentialsProvided =
       store.connection_status === 'CREDENTIALS_PROVIDED';
+    if (store.fivetran_connection_id) {
+      return {
+        statusLabel: 'Source created',
+        statusClass: 'info',
+        metaLabel: 'Authorization required',
+        actionLabel: 'Authorize Shopify',
+        actionClass: 'primary-btn store-action',
+      };
+    }
+    if (statusIsCredentialsProvided) {
+      return {
+        statusLabel: 'API credentials configured',
+        statusClass: 'info',
+        metaLabel: 'Create source to continue',
+        actionLabel: 'Create Shopify source',
+        actionClass: 'primary-btn store-action',
+      };
+    }
     return {
-      statusLabel: statusIsCredentialsProvided
-        ? 'Credentials configured'
-        : 'Not configured',
-      statusClass: statusIsCredentialsProvided ? 'info' : 'danger',
-      metaLabel: 'Live mode: connector state loaded from platform',
-      actionLabel: statusIsCredentialsProvided
-        ? 'Inspect details'
-        : 'Open setup',
+      statusLabel: 'Not configured',
+      statusClass: 'danger',
+      metaLabel: 'Add Fivetran API credentials in settings',
+      actionLabel: 'Open setup',
       actionClass: 'primary-btn store-action',
     };
   };
@@ -811,6 +830,12 @@ export default function App() {
               >
                 {signupLoading ? 'Creating workspace...' : 'Sign up'}
               </button>
+              {signupError && (
+                <div className="signup-error" role="alert">
+                  <AlertTriangle size={14} />
+                  <span>{signupError}</span>
+                </div>
+              )}
             </form>
           </section>
         </main>
@@ -1193,37 +1218,43 @@ export default function App() {
                     <h3>Data Sources</h3>
                     <div className="connector-list">
                       {connections.length === 0 && !isSimulationMode
-                        ? ownedStores.map((store) => (
-                            <div
-                              key={store.id}
-                              className="connector-card glass-panel"
-                            >
-                              <div className="card-top">
-                                <span className="connector-name">
-                                  {store.name}
-                                </span>
-                                <span className="status-indicator danger">
-                                  Not configured
-                                </span>
-                              </div>
-                              <div className="card-details">
-                                <span>
-                                  Service: <b>{store.service}</b>
-                                </span>
-                                <span>
-                                  Store: <code>{store.shop_domain}</code>
-                                </span>
-                              </div>
-                              <button
-                                onClick={() =>
-                                  handleConnectCard(store.connection_id)
-                                }
-                                className="primary-btn store-action"
+                        ? ownedStores.map((store) => {
+                            const storeState =
+                              resolveStoreConnectionState(store);
+                            return (
+                              <div
+                                key={store.id}
+                                className="connector-card glass-panel"
                               >
-                                Open setup
-                              </button>
-                            </div>
-                          ))
+                                <div className="card-top">
+                                  <span className="connector-name">
+                                    {store.name}
+                                  </span>
+                                  <span
+                                    className={`status-indicator ${storeState.statusClass}`}
+                                  >
+                                    {storeState.statusLabel}
+                                  </span>
+                                </div>
+                                <div className="card-details">
+                                  <span>
+                                    Service: <b>{store.service}</b>
+                                  </span>
+                                  <span>
+                                    Store: <code>{store.shop_domain}</code>
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() =>
+                                    handleConnectCard(store.connection_id)
+                                  }
+                                  className="primary-btn store-action"
+                                >
+                                  {storeState.actionLabel}
+                                </button>
+                              </div>
+                            );
+                          })
                         : connections.map((c) => {
                             const isSelected = selectedConnectorId === c.id;
                             const isSyncing = c.status.sync_state === 'SYNCING';
