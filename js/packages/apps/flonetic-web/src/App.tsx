@@ -918,7 +918,6 @@ export default function App() {
                 </button>
               </div>
             </form>
-            </form>
           </div>
         </div>
       )}
