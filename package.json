@@ -4,6 +4,8 @@
   "private": true,
   "packageManager": "pnpm@11.5.0",
   "scripts": {
+    "agent:connections": "./.venv/bin/python -m flonetic_server.flowgent_tools_cli connections",
+    "agent:state": "./.venv/bin/python -m flonetic_server.flowgent_tools_cli state",
     "check": "nx run-many -t check",
     "db:check": "./.venv/bin/python -m flonetic_server.db_check",
     "format": "prettier --write .",
